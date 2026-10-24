@@ -37,4 +37,21 @@ class NaturalOrderTest {
     fun `equal names compare as equal`() {
         assertEquals(0, NaturalOrder.compare("Chapter 01", "chapter 1"))
     }
+
+    @Test
+    fun `mixed Arabic Persian and Latin chapter digits sort by value`() {
+        val names = listOf("الفصل 10", "الفصل 9", "الفصل ٢", "الفصل ۵")
+
+        assertEquals(
+            listOf("الفصل ٢", "الفصل ۵", "الفصل 9", "الفصل 10"),
+            names.sortedWith(NaturalOrder),
+        )
+    }
+
+    @Test
+    fun `Arabic leading zeros and long runs do not lose precision`() {
+        assertEquals(0, NaturalOrder.compare("الفصل ٠٠٢", "الفصل 2"))
+        assertTrue(NaturalOrder.compare("١".repeat(30), "9".repeat(29)) > 0)
+        assertTrue(NaturalOrder.compare("٢".repeat(30), "3".repeat(30)) < 0)
+    }
 }

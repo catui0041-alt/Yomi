@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +45,7 @@ import app.yomi.BuildConfig
 import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.BackupCodec
+import app.yomi.data.AppAppearance
 import app.yomi.data.BackupStore
 import app.yomi.data.StorageTools
 import app.yomi.design.YCard
@@ -70,6 +75,7 @@ fun MoreScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val chosenTree by Graph.shelfLocation.tree.collectAsState()
+    val appearance by Graph.appearanceSettings.appearance.collectAsState()
 
     var backupBusy by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
@@ -204,6 +210,7 @@ fun MoreScreen(
         ),
         modifier = Modifier
             .fillMaxSize()
+            .testTag("more")
             .statusBarsPadding(),
     ) {
         item {
@@ -212,6 +219,45 @@ fun MoreScreen(
                 subtitle = stringResource(R.string.more_subtitle),
                 horizontalPadding = 0.dp,
             )
+        }
+
+        item {
+            YSectionHeader(
+                title = stringResource(R.string.more_appearance),
+                supporting = stringResource(R.string.more_appearance_supporting),
+            )
+            YCard {
+                Column(modifier = Modifier.selectableGroup()) {
+                    AppAppearance.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = YSize.touchTarget)
+                                .clip(RoundedCornerShape(YRadius.control))
+                                .selectable(
+                                    selected = appearance == option,
+                                    role = Role.RadioButton,
+                                    onClick = { Graph.appearanceSettings.select(option) },
+                                )
+                                .padding(horizontal = YSpace.sm, vertical = YSpace.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
+                        ) {
+                            RadioButton(selected = appearance == option, onClick = null)
+                            Text(
+                                text = stringResource(
+                                    when (option) {
+                                        AppAppearance.Dark -> R.string.appearance_dark
+                                        AppAppearance.Light -> R.string.appearance_light
+                                        AppAppearance.System -> R.string.appearance_system
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         item {

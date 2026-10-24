@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -37,8 +39,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -241,6 +242,7 @@ fun LibraryScreen(
         verticalArrangement = Arrangement.spacedBy(YSpace.lg),
         modifier = Modifier
             .fillMaxSize()
+            .testTag("library")
             .statusBarsPadding(),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -267,7 +269,7 @@ fun LibraryScreen(
                     )
                     YIconButton(
                         icon = if (layout == LibraryLayout.Grid) {
-                            Icons.Rounded.ViewList
+                            Icons.AutoMirrored.Rounded.ViewList
                         } else {
                             Icons.Rounded.GridView
                         },
@@ -288,7 +290,7 @@ fun LibraryScreen(
                     )
                     Box {
                         YIconButton(
-                            icon = Icons.Rounded.Sort,
+                            icon = Icons.AutoMirrored.Rounded.Sort,
                             label = stringResource(R.string.library_sort),
                             onClick = { sortMenu = true },
                         )

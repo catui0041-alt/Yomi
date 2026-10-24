@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Icon
@@ -36,13 +38,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
@@ -205,7 +206,6 @@ fun YBottomBar(
         animationSpec = tween(YMotion.standard),
         label = "yomi-nav",
     )
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(
         modifier = modifier
@@ -221,15 +221,16 @@ fun YBottomBar(
                 .padding(6.dp),
         ) {
             val itemWidth = maxWidth / items.size
-            val position = if (isRtl) items.lastIndex - fraction else fraction
             Box(
                 modifier = Modifier
-                    .offset(x = itemWidth * position)
+                    // offset is start-relative: Compose mirrors it once in RTL.
+                    .offset(x = itemWidth * fraction)
+                    .testTag("navigation-indicator")
                     .width(itemWidth)
                     .height(YSize.readerBar)
                     .background(scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(YRadius.pill)),
             )
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
                 items.forEachIndexed { index, item ->
                     val active = index == selected
                     Column(
@@ -237,7 +238,7 @@ fun YBottomBar(
                             .width(itemWidth)
                             .height(YSize.readerBar)
                             .clip(RoundedCornerShape(YRadius.pill))
-                            .clickable(role = Role.Tab) { onSelect(index) },
+                            .selectable(selected = active, role = Role.Tab) { onSelect(index) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {

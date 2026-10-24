@@ -50,6 +50,15 @@
 |---|---|---|---|
 | JUnit 4 | 4.13.2 | Eclipse Public License 1.0 | اختبارات JVM |
 | Hamcrest Core | 1.3 (متعدية مع JUnit) | BSD 3-Clause | مطابقات اختبار |
+| AndroidX Test Core / Runner | 1.7.0 | Apache-2.0 | تشغيل Activity واختبارات release على محاكي GitHub |
+| AndroidX Test JUnit | 1.3.0 | Apache-2.0 | تكامل AndroidJUnit4 |
+| Compose UI Test JUnit4 | 1.9.4 (BOM 2025.10.01) | Apache-2.0 | فحص الواجهة والتفاعل |
+| UIAutomator | 2.3.0 | Apache-2.0 | التفاعل مع منتقي ملفات Android الحقيقي |
+
+إجراء المحاكي في CI: `ReactiveCircus/android-emulator-runner` مثبت على
+`a421e43855164a8197daf9d8d40fe71c6996bb0d` (Apache-2.0).
+مراجعة POM والرخص بتاريخ 2026-10-24 موثقة في `LICENSING.md`؛ هذه الأدوات
+لا تُضاف إلى APK الموزع. صور وملفات الاختبار يولدها اختبار Yomi نفسه على المحاكي.
 
 ## 5. ما هو غير موجود عمدًا
 

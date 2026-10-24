@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,7 @@ import app.yomi.design.YMark
 import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.YTopBar
+import app.yomi.design.YomiTheme
 import app.yomi.source.SManga
 import app.yomi.source.mangaId
 import app.yomi.ui.common.openGuide
@@ -125,6 +127,7 @@ fun BrowseScreen(
         verticalArrangement = Arrangement.spacedBy(0.dp),
         modifier = Modifier
             .fillMaxSize()
+            .testTag("browse")
             .statusBarsPadding(),
     ) {
         item {
@@ -150,7 +153,9 @@ fun BrowseScreen(
         }
 
         item {
-            GuideHero(busy = guideBusy, onStart = { startGuide() })
+            YomiTheme(darkTheme = true) {
+                GuideHero(busy = guideBusy, onStart = { startGuide() })
+            }
         }
 
         item {

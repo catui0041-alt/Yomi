@@ -238,7 +238,12 @@
 
     <!-- More -->
     <string name="more_title">المزيد</string>
-    <string name="more_subtitle">المصادر والتخزين وحول التطبيق</string>
+    <string name="more_subtitle">المظهر والمصادر والتخزين</string>
+    <string name="more_appearance">المظهر</string>
+    <string name="more_appearance_supporting">اختر مظهر التطبيق. تُضبط خلفية الصفحات من القارئ.</string>
+    <string name="appearance_dark">داكن</string>
+    <string name="appearance_light">فاتح</string>
+    <string name="appearance_system">اتباع النظام</string>
     <string name="more_sources">المصادر</string>
     <string name="more_sources_supporting">ما يمكنه توفير الفصول</string>
     <string name="more_installed">على هذا الجهاز</string>

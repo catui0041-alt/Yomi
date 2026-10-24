@@ -56,6 +56,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,13 +73,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -321,6 +325,7 @@ fun ReaderScreen(
     Box(modifier = Modifier.fillMaxSize().background(settings.background.surface())) {
         val contentModifier = Modifier
             .fillMaxSize()
+            .testTag("reader-pages")
             .pointerInput(settings.horizontal, settings.rightToLeft, paired, pagerState.pageCount) {
                 detectTapGestures { offset ->
                     when (
@@ -367,22 +372,26 @@ fun ReaderScreen(
                 onAction = onBack,
             )
 
-            settings.horizontal -> HorizontalPager(
-                state = pagerState,
-                modifier = contentModifier,
-                reverseLayout = settings.rightToLeft,
-            ) { index ->
-                if (paired) {
-                    SpreadPage(
-                        spread = spreadList.getOrNull(index),
-                        pages = pageList,
-                        rightToLeft = settings.rightToLeft,
-                    )
-                } else {
-                    PageImage(
-                        page = pageList.getOrNull(index),
-                        modifier = Modifier.fillMaxSize(),
-                    )
+            settings.horizontal -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                // Page direction belongs to the chapter, not the interface locale.
+                // The pager and spreads each apply the reader setting exactly once.
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = contentModifier,
+                    reverseLayout = settings.rightToLeft,
+                ) { index ->
+                    if (paired) {
+                        SpreadPage(
+                            spread = spreadList.getOrNull(index),
+                            pages = pageList,
+                            rightToLeft = settings.rightToLeft,
+                        )
+                    } else {
+                        PageImage(
+                            page = pageList.getOrNull(index),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
 

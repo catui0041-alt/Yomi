@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,11 +48,15 @@ import app.yomi.ui.reader.ReaderScreen
  * can be opened later without blocking the library.
  */
 @Composable
-fun YomiRoot() {
+fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var mangaId by rememberSaveable { mutableStateOf<Long?>(null) }
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var splash by rememberSaveable { mutableStateOf(true) }
+
+    // Reader controls and the splash are always dark, even in a light app theme.
+    // Derive bar contrast from navigation so leaving the reader restores it too.
+    SideEffect { onSystemBarTheme(darkTheme || splash || chapterUrl != null) }
 
     LaunchedEffect(Unit) {
         splashHold()

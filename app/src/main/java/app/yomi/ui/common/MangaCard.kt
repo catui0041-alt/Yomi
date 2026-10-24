@@ -2,6 +2,7 @@ package app.yomi.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,6 +159,7 @@ private fun MiniProgress(fraction: Float) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .progressSemantics(fraction.coerceIn(0f, 1f))
             .height(3.dp)
             .clip(RoundedCornerShape(YRadius.pill))
             .background(MaterialTheme.colorScheme.outlineVariant),

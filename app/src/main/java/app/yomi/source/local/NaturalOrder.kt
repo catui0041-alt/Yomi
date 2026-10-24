@@ -22,8 +22,8 @@ object NaturalOrder : Comparator<String> {
                 val startB = j
                 while (j < b.length && b[j].isDigit()) j++
 
-                val digitsA = a.substring(startA, i).trimStart('0').ifEmpty { "0" }
-                val digitsB = b.substring(startB, j).trimStart('0').ifEmpty { "0" }
+                val digitsA = digits(a, startA, i)
+                val digitsB = digits(b, startB, j)
 
                 if (digitsA.length != digitsB.length) return digitsA.length - digitsB.length
                 val byValue = digitsA.compareTo(digitsB)
@@ -38,4 +38,10 @@ object NaturalOrder : Comparator<String> {
         }
         return (a.length - i).compareTo(b.length - j)
     }
+
+    // Compare decimal values, not Unicode code points. A folder may mix Arabic,
+    // Persian and Latin digits, and a run can be too long to fit in a Long.
+    private fun digits(text: String, start: Int, end: Int): String = buildString(end - start) {
+        for (index in start until end) append('0' + text[index].digitToInt())
+    }.trimStart('0').ifEmpty { "0" }
 }

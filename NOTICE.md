@@ -30,12 +30,17 @@ inside a closed-source application.
 | Gradle (wrapper) | Apache-2.0 |
 | Kotlin Gradle Plugin / Compose compiler plugin | Apache-2.0 |
 | KSP (`com.google.devtools.ksp`) | Apache-2.0 |
+| ReactiveCircus Android Emulator Runner (CI action, revision `a421e43855164a8197daf9d8d40fe71c6996bb0d`) | Apache-2.0 |
 
 ## Test-only (not distributed)
 
 | Component | License |
 |---|---|
 | JUnit 4 | Eclipse Public License 1.0 |
+| AndroidX Test Core / Runner 1.7.0 (`androidx.test:core`, `androidx.test:runner`) | Apache-2.0 |
+| AndroidX Test JUnit 1.3.0 (`androidx.test.ext:junit`) | Apache-2.0 |
+| Compose UI Test JUnit4 1.9.4 (`androidx.compose.ui:ui-test-junit4`, BOM 2025.10.01) | Apache-2.0 |
+| UIAutomator 2.3.0 (`androidx.test.uiautomator:uiautomator`) | Apache-2.0 |
 
 ## Original assets
 

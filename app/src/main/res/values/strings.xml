@@ -210,7 +210,12 @@
 
     <!-- More -->
     <string name="more_title">More</string>
-    <string name="more_subtitle">Sources, storage, about</string>
+    <string name="more_subtitle">Appearance, sources, storage</string>
+    <string name="more_appearance">Appearance</string>
+    <string name="more_appearance_supporting">Choose the app theme. Page backgrounds are set in the reader.</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_system">Follow system</string>
     <string name="more_sources">Sources</string>
     <string name="more_sources_supporting">What can provide chapters</string>
     <string name="more_installed">On this device</string>

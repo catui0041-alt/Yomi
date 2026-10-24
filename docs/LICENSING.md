@@ -13,6 +13,11 @@
 | kotlinx.serialization JSON | Apache-2.0 | نعم (JSON للنسخ الاحتياطي فقط، بلا Compose plugin) |
 | Coil 2.7 | Apache-2.0 | نعم |
 | JUnit 4 (اختبارات فقط، لا يُوزّع) | EPL-1.0 | لا يخصّ التوزيع |
+| AndroidX Test Core / Runner 1.7.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
+| AndroidX Test JUnit 1.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
+| Compose UI Test JUnit4 1.9.4 (BOM 2025.10.01، اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
+| UIAutomator 2.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لتفاعل منتقي SAF على المحاكي |
+| ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |
 
 **Apache-2.0 تسمح صراحةً** بالتوزيع داخل برنامج مغلق المصدر. الشروط التي تلزمنا:
@@ -27,6 +32,14 @@
 متوافق مع كل ما نستخدمه.
 
 ## 2. المشاريع المرجعية (لم يُنسخ منها كود)
+
+اعتماديات اختبارات M1 راجعتُ حقول `licenses` في ملفات POM الرسمية بتاريخ
+2026-10-24 تحت `https://dl.google.com/dl/android/maven2/`:
+`androidx/test/{core,runner}/1.7.0`، `androidx/test/ext/junit/1.3.0`،
+`androidx/compose/ui/ui-test-junit4/1.9.4`، و`androidx/test/uiautomator/uiautomator/2.3.0`.
+ملف BOM نفسه يربط UI Test بالإصدار 1.9.4. رخصة إجراء المحاكي في
+[مستودعه](https://github.com/ReactiveCircus/android-emulator-runner/blob/a421e43855164a8197daf9d8d40fe71c6996bb0d/LICENSE).
+الاستخدام اعتماد أدوات اختبار دون نسخ شيفرتها؛ تظل إشعاراتها ورخصها محفوظة.
 
 | المشروع | الرخصة | الدليل |
 |---|---|---|

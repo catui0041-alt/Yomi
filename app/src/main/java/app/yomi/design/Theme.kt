@@ -97,10 +97,8 @@ private val YomiTypography = Typography(
 
 @Composable
 fun YomiTheme(
-    // Yomi is ink-first. The light scheme is kept for a future explicit theme
-    // control, but it is not selected by the system yet: the welcome splash and
-    // guide hero are fixed dark surfaces, and mixing them with a light scheme
-    // would put dark text on a dark backdrop on a phone set to light mode.
+    // Dark remains the default. More offers light and system-following modes;
+    // artwork and the reader's page background keep their own colour choices.
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
