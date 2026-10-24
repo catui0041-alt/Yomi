@@ -29,10 +29,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner already ships an SDK; setup-android@v3 tries to install the
+      # retired "tools" package and fails, so call sdkmanager directly.
       - name: Install SDK packages
-        run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -69,10 +72,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner already ships an SDK; setup-android@v3 tries to install the
+      # retired "tools" package and fails, so call sdkmanager directly.
       - name: Install SDK packages
-        run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v4
 
