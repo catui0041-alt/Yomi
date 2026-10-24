@@ -35,4 +35,13 @@ class ReaderTapTest {
     fun `vertical reading does not invent page turns`() {
         assertEquals(ReaderTap.Controls, readerTapAction(10f, 900f, horizontal = false, rightToLeft = false))
     }
+
+    @Test
+    fun `jump converts a page number and clamps to the chapter`() {
+        assertEquals(0, readerJumpPage(1, 20))
+        assertEquals(19, readerJumpPage(20, 20))
+        assertEquals(19, readerJumpPage(99, 20))
+        assertEquals(0, readerJumpPage(0, 20))
+        assertEquals(0, readerJumpPage(5, 0))
+    }
 }

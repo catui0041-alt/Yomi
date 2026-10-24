@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -72,8 +73,10 @@ import app.yomi.data.BackupStore
 import app.yomi.data.ContinueEntry
 import app.yomi.data.ImportReport
 import app.yomi.data.LibraryEntry
+import app.yomi.data.LibraryFilter
 import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
+import app.yomi.data.filterLibraryEntries
 import app.yomi.data.searchLibraryEntries
 import app.yomi.data.sortLibraryEntries
 import app.yomi.design.YActionButton
@@ -129,9 +132,11 @@ fun LibraryScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var filterIndex by rememberSaveable { mutableStateOf(LibraryFilter.All.ordinal) }
+    val filter = LibraryFilter.entries[filterIndex.coerceIn(0, LibraryFilter.entries.lastIndex)]
 
-    val visible = remember(entries, sort, query) {
-        searchLibraryEntries(sortLibraryEntries(entries, sort), query)
+    val visible = remember(entries, sort, query, filter) {
+        searchLibraryEntries(filterLibraryEntries(sortLibraryEntries(entries, sort), filter), query)
     }
 
     fun scan() {
@@ -252,6 +257,7 @@ fun LibraryScreen(
                     count = entries.size,
                     visible = visible.size,
                     query = query,
+                    filtered = filter != LibraryFilter.All,
                     busy = busy,
                     loading = entryFlow == null,
                 ),
@@ -390,6 +396,28 @@ fun LibraryScreen(
             }
         }
 
+        if (entries.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = YSpace.sm),
+                ) {
+                    rowItems(LibraryFilter.entries, key = { it.name }) { option ->
+                        FilterChip(
+                            selected = filter == option,
+                            onClick = { filterIndex = option.ordinal },
+                            label = { Text(option.label()) },
+                            modifier = Modifier.testTag(
+                                "library-filter-${option.name.lowercase()}",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
         if (entryFlow == null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(
@@ -425,7 +453,11 @@ fun LibraryScreen(
                 )
             }
         } else {
-            if (continueReading.isNotEmpty() && query.isBlank()) {
+            if (
+                continueReading.isNotEmpty() &&
+                query.isBlank() &&
+                filter == LibraryFilter.All
+            ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         SectionLabel(
@@ -485,12 +517,21 @@ fun LibraryScreen(
 
             if (visible.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    YEmptyState(
-                        title = stringResource(R.string.library_no_matches_title),
-                        body = stringResource(R.string.library_no_matches_body, query.trim()),
-                        actionLabel = stringResource(R.string.action_clear_search),
-                        onAction = { query = "" },
-                    )
+                    if (query.isBlank() && filter != LibraryFilter.All) {
+                        YEmptyState(
+                            title = filterEmptyTitle(filter),
+                            body = filterEmptyBody(filter),
+                            actionLabel = stringResource(R.string.library_show_all),
+                            onAction = { filterIndex = LibraryFilter.All.ordinal },
+                        )
+                    } else {
+                        YEmptyState(
+                            title = stringResource(R.string.library_no_matches_title),
+                            body = stringResource(R.string.library_no_matches_body, query.trim()),
+                            actionLabel = stringResource(R.string.action_clear_search),
+                            onAction = { query = "" },
+                        )
+                    }
                 }
             } else {
                 items(visible, key = { it.manga.id }) { entry ->
@@ -519,6 +560,11 @@ private fun ShelfItem(
         null
     }
     val progress = entry.progress
+    val favoriteDescription = if (entry.manga.favorite) {
+        stringResource(R.string.library_favorite_desc)
+    } else {
+        null
+    }
 
     if (layout == LibraryLayout.Grid) {
         MangaCard(
@@ -528,6 +574,8 @@ private fun ShelfItem(
             supporting = entry.manga.author,
             progressLabel = progressLabel,
             progress = progress,
+            favorite = entry.manga.favorite,
+            favoriteDescription = favoriteDescription,
             onClick = onClick,
         )
     } else {
@@ -538,6 +586,8 @@ private fun ShelfItem(
             supporting = entry.manga.author,
             progressLabel = progressLabel,
             progress = progress,
+            favorite = entry.manga.favorite,
+            favoriteDescription = favoriteDescription,
             onClick = onClick,
         )
     }
@@ -786,15 +836,43 @@ private fun librarySubtitle(
     count: Int,
     visible: Int,
     query: String,
+    filtered: Boolean,
     busy: Boolean,
     loading: Boolean,
 ): String = when {
     busy -> stringResource(R.string.library_subtitle_scanning)
     loading -> stringResource(R.string.library_subtitle_loading)
     count == 0 -> stringResource(R.string.library_subtitle_none)
-    query.isNotBlank() -> stringResource(R.string.library_visible_of, visible, count)
+    query.isNotBlank() || filtered -> stringResource(R.string.library_visible_of, visible, count)
     else -> pluralStringResource(R.plurals.title_count, count, count)
 }
+
+@Composable
+private fun LibraryFilter.label(): String = stringResource(
+    when (this) {
+        LibraryFilter.All -> R.string.library_filter_all
+        LibraryFilter.Unread -> R.string.library_filter_unread
+        LibraryFilter.Favorites -> R.string.library_filter_favorites
+    },
+)
+
+@Composable
+private fun filterEmptyTitle(filter: LibraryFilter): String = stringResource(
+    when (filter) {
+        LibraryFilter.Unread -> R.string.library_filter_unread_empty_title
+        LibraryFilter.Favorites -> R.string.library_filter_favorites_empty_title
+        LibraryFilter.All -> R.string.library_no_matches_title
+    },
+)
+
+@Composable
+private fun filterEmptyBody(filter: LibraryFilter): String = stringResource(
+    when (filter) {
+        LibraryFilter.Unread -> R.string.library_filter_unread_empty_body
+        LibraryFilter.Favorites -> R.string.library_filter_favorites_empty_body
+        LibraryFilter.All -> R.string.library_no_matches_body
+    },
+)
 
 @Composable
 private fun reportLabel(report: ImportReport): String {

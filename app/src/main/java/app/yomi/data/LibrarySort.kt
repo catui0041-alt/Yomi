@@ -7,6 +7,13 @@ enum class LibrarySort {
     RecentlyAdded,
 }
 
+/** How the shelf is narrowed. Labels live in resources, like [LibrarySort]. */
+enum class LibraryFilter {
+    All,
+    Unread,
+    Favorites,
+}
+
 /**
  * Sorting lives outside the screen so it can be tested and reused by a future
  * search screen. Every mode falls back to title order for ties: two titles added
@@ -58,6 +65,20 @@ fun searchLibrary(items: List<MangaEntity>, query: String): List<MangaEntity> {
             manga.author?.contains(needle, ignoreCase = true) == true
     }
 }
+
+/**
+ * Narrows the shelf without touching storage.
+ *
+ * "Unread" means at least one unread chapter; a title with no chapters is not
+ * unread, it has nothing to read yet. Favorites are explicitly marked by the
+ * reader, never inferred from reading progress.
+ */
+fun filterLibraryEntries(items: List<LibraryEntry>, filter: LibraryFilter): List<LibraryEntry> =
+    when (filter) {
+        LibraryFilter.All -> items
+        LibraryFilter.Unread -> items.filter { it.unreadChapters > 0 }
+        LibraryFilter.Favorites -> items.filter { it.manga.favorite }
+    }
 
 /** The shelf-row equivalent of [searchLibrary]. */
 fun searchLibraryEntries(items: List<LibraryEntry>, query: String): List<LibraryEntry> {

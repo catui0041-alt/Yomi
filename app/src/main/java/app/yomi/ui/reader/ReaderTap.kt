@@ -8,6 +8,14 @@ enum class ReaderTap { Previous, Controls, Next }
  * book and "forward" in a right-to-left one; the middle always belongs to the
  * chrome. Kept pure so the RTL rule is tested without a device.
  */
+/**
+ * Converts a 1-based page chosen in the jump sheet into a 0-based page index.
+ * Clamping here keeps a stale slider value (a shorter chapter replaced the scan)
+ * from sending the pager past its end.
+ */
+fun readerJumpPage(page: Int, pageCount: Int): Int =
+    if (pageCount <= 0) 0 else page.coerceIn(1, pageCount) - 1
+
 fun readerTapAction(
     x: Float,
     width: Float,

@@ -79,6 +79,19 @@ class LibraryRepository(
 
     suspend fun setInLibrary(id: Long, inLibrary: Boolean) = dao.setInLibrary(id, inLibrary)
 
+    suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
+
+    /** Manual chapter completion; leaves reading time alone because it is not a read. */
+    suspend fun setChapterRead(mangaId: Long, chapterUrl: String, read: Boolean) {
+        if (read) {
+            dao.markChapterRead(mangaId, chapterUrl)
+        } else {
+            dao.markChapterUnread(mangaId, chapterUrl)
+        }
+    }
+
+    suspend fun markAllChaptersRead(mangaId: Long) = dao.markAllChaptersRead(mangaId)
+
     suspend fun recordRead(mangaId: Long, chapterUrl: String, page: Int, total: Int) {
         val now = System.currentTimeMillis()
         dao.markRead(mangaId, chapterUrl, page, total, now)

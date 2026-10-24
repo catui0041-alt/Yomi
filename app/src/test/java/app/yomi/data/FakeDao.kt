@@ -87,6 +87,51 @@ internal class FakeDao : YomiDao {
         libraryFlow.value = mangaRows.values.toList()
     }
 
+    override suspend fun setFavorite(id: Long, favorite: Boolean) {
+        mangaRows[id]?.let { mangaRows[id] = it.copy(favorite = favorite) }
+        libraryFlow.value = mangaRows.values.toList()
+    }
+
+    override suspend fun markChapterRead(mangaId: Long, url: String) {
+        val key = mangaId to url
+        chapterRows[key]?.let { chapter ->
+            chapterRows[key] = chapter.copy(
+                read = true,
+                lastPageRead = if (chapter.totalPages > 0) {
+                    chapter.totalPages - 1
+                } else {
+                    chapter.lastPageRead
+                },
+            )
+            chapterFlow.value = chapterRows.values.toList()
+        }
+    }
+
+    override suspend fun markChapterUnread(mangaId: Long, url: String) {
+        val key = mangaId to url
+        chapterRows[key]?.let {
+            chapterRows[key] = it.copy(read = false, lastPageRead = 0)
+            chapterFlow.value = chapterRows.values.toList()
+        }
+    }
+
+    override suspend fun markAllChaptersRead(mangaId: Long) {
+        chapterRows.keys.toList().forEach { key ->
+            if (key.first == mangaId) {
+                val chapter = chapterRows.getValue(key)
+                chapterRows[key] = chapter.copy(
+                    read = true,
+                    lastPageRead = if (chapter.totalPages > 0) {
+                        chapter.totalPages - 1
+                    } else {
+                        chapter.lastPageRead
+                    },
+                )
+            }
+        }
+        chapterFlow.value = chapterRows.values.toList()
+    }
+
     override suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int, time: Long) {
         val key = mangaId to url
         chapterRows[key]?.let {

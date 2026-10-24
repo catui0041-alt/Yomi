@@ -44,6 +44,7 @@ import app.yomi.data.AppAppearance
 import app.yomi.data.AppearanceSettingsStore
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MIGRATION_1_2
+import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.MangaEntity
 import app.yomi.data.ReaderSettings
 import app.yomi.data.ReadingDirection
@@ -89,7 +90,7 @@ class M1UserJourneyTest {
         Graph.readerSettings.update { ReaderSettings() }
         Graph.shelfLocation.clear()
         val database = Room.databaseBuilder(context, YomiDatabase::class.java, "yomi.db")
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         database.clearAllTables()
         database.close()
         File(context.getExternalFilesDir(null) ?: context.filesDir, "shelf").deleteRecursively()
@@ -189,6 +190,63 @@ class M1UserJourneyTest {
         compose.onNodeWithText("M1 Beta").assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.library_search_close)).performClick()
         compose.onNodeWithText("M1 Beta").assertIsDisplayed()
+    }
+
+    @Test
+    fun favoritesFiltersAndManualCompletionAreReal() {
+        runBlocking {
+            Graph.library.saveManga(
+                MangaEntity(11, "local", "fav", "Filtered Alpha", null, null, null, true, favorite = true),
+            )
+            Graph.library.saveManga(
+                MangaEntity(12, "local", "plain", "Filtered Beta", null, null, null, true),
+            )
+            Graph.library.saveChapters(
+                listOf(ChapterEntity(11, "1", "Alpha 1", 1f, totalPages = 5)),
+            )
+            Graph.library.saveChapters(
+                listOf(
+                    ChapterEntity(
+                        12,
+                        "1",
+                        "Beta 1",
+                        1f,
+                        read = true,
+                        lastPageRead = 4,
+                        totalPages = 5,
+                    ),
+                ),
+            )
+        }
+        launch()
+
+        compose.onNodeWithTag("library-filter-unread").performClick()
+        compose.onNodeWithText("Filtered Alpha").assertIsDisplayed()
+        compose.onNodeWithText("Filtered Beta").assertDoesNotExist()
+
+        compose.onNodeWithTag("library-filter-favorites").performClick()
+        compose.onNodeWithText("Filtered Alpha").assertIsDisplayed()
+        compose.onNodeWithText("Filtered Beta").assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.library_favorite_desc)).assertExists()
+
+        compose.onNodeWithTag("library-filter-all").performClick()
+        compose.onNodeWithText("Filtered Beta").assertIsDisplayed()
+
+        compose.onNodeWithText("Filtered Alpha").performClick()
+        waitFor("manga-chapters")
+        compose.onNodeWithContentDescription(text(R.string.manga_chapter_actions)).performClick()
+        compose.onNodeWithText(text(R.string.manga_mark_read)).performClick()
+        compose.waitUntil(5_000) {
+            runBlocking { Graph.library.chapters(11).single().read }
+        }
+        compose.onNodeWithText(text(R.string.manga_read_summary, 1, 1)).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription(text(R.string.manga_favorite_remove)).performClick()
+        compose.waitUntil(5_000) { runBlocking { !requireNotNull(Graph.library.manga(11)).favorite } }
+        compose.onNodeWithContentDescription(text(R.string.manga_back)).performClick()
+        waitFor("library")
+        compose.onNodeWithTag("library-filter-favorites").performClick()
+        compose.onNodeWithText(text(R.string.library_filter_favorites_empty_title)).assertIsDisplayed()
     }
 
     @Test

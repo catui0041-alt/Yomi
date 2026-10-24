@@ -61,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -498,6 +499,10 @@ fun ReaderScreen(
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(YRadius.pill))
+                        .clickable(role = Role.Button) { sheet = ReaderSheet.Jump }
+                        .padding(horizontal = YSpace.sm, vertical = YSpace.xs),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     YIconButton(
@@ -582,6 +587,15 @@ fun ReaderScreen(
                     },
                 )
 
+                ReaderSheet.Jump -> JumpSheet(
+                    currentPage = position + 1,
+                    pageCount = pageList.size,
+                    onGo = { page ->
+                        sheet = null
+                        jumpTo(readerJumpPage(page, pageList.size))
+                    },
+                )
+
                 null -> Unit
             }
         }
@@ -590,7 +604,7 @@ fun ReaderScreen(
 
 private const val PREFETCH_AHEAD = 3
 
-private enum class ReaderSheet { Chapters, Display }
+private enum class ReaderSheet { Chapters, Display, Jump }
 
 @Composable
 private fun SpreadPage(
@@ -666,6 +680,17 @@ private fun PageImage(
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6E747E),
                         textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = stringResource(R.string.reader_retry_page),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFFB9C0CC),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(YRadius.pill))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .clickable(role = Role.Button) { painter.restart() }
+                            .padding(horizontal = YSpace.md, vertical = YSpace.xs),
                     )
                 }
             }
@@ -838,6 +863,58 @@ private fun ChaptersSheet(
                 YRule(modifier = Modifier.padding(start = YSpace.gutter))
             }
         }
+    }
+}
+
+@Composable
+private fun JumpSheet(
+    currentPage: Int,
+    pageCount: Int,
+    onGo: (Int) -> Unit,
+) {
+    if (pageCount <= 0) return
+    var target by remember(currentPage, pageCount) {
+        mutableFloatStateOf(currentPage.coerceIn(1, pageCount).toFloat())
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = YSpace.gutter)
+            .padding(bottom = YSpace.xxl),
+    ) {
+        Text(
+            text = stringResource(R.string.reader_jump_title),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Spacer(Modifier.height(YSpace.xs))
+        Text(
+            text = stringResource(R.string.reader_jump_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(YSpace.lg))
+        Text(
+            text = stringResource(
+                R.string.reader_jump_value,
+                target.roundToInt().coerceIn(1, pageCount),
+                pageCount,
+            ),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (pageCount > 1) {
+            Slider(
+                value = target,
+                onValueChange = { target = it },
+                valueRange = 1f..pageCount.toFloat(),
+                steps = (pageCount - 2).coerceAtLeast(0),
+            )
+        }
+        Spacer(Modifier.height(YSpace.md))
+        ReaderButton(
+            label = stringResource(R.string.reader_jump_go),
+            onClick = { onGo(target.roundToInt()) },
+            trailingIcon = true,
+        )
     }
 }
 

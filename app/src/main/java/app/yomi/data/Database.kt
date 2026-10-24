@@ -29,6 +29,9 @@ data class MangaEntity(
     val inLibrary: Boolean = false,
     val lastReadAt: Long = 0L,
     val addedAt: Long = System.currentTimeMillis(),
+    /** Marked by the reader, not derived from progress. */
+    @ColumnInfo(defaultValue = "0")
+    val favorite: Boolean = false,
 )
 
 @Entity(
@@ -86,6 +89,10 @@ data class LibraryEntry(
         } else {
             (readChapters.toFloat() / totalChapters).coerceIn(0f, 1f)
         }
+
+    /** A title with no chapters is not "unread"; it has nothing to read yet. */
+    val unreadChapters: Int
+        get() = (totalChapters - readChapters).coerceAtLeast(0)
 }
 
 @Dao
@@ -121,6 +128,34 @@ interface YomiDao {
 
     @Query("UPDATE manga SET inLibrary = :inLibrary WHERE id = :id")
     suspend fun setInLibrary(id: Long, inLibrary: Boolean)
+
+    @Query("UPDATE manga SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    /**
+     * Manual completion uses the page count the source last reported. Without it
+     * this only flips [read], because inventing a page number would be a lie the
+     * reader would then try to resume from.
+     */
+    @Query(
+        "UPDATE chapter SET read = 1, " +
+            "lastPageRead = CASE WHEN totalPages > 0 THEN totalPages - 1 ELSE lastPageRead END " +
+            "WHERE mangaId = :mangaId AND url = :url",
+    )
+    suspend fun markChapterRead(mangaId: Long, url: String)
+
+    @Query(
+        "UPDATE chapter SET read = 0, lastPageRead = 0 " +
+            "WHERE mangaId = :mangaId AND url = :url",
+    )
+    suspend fun markChapterUnread(mangaId: Long, url: String)
+
+    @Query(
+        "UPDATE chapter SET read = 1, " +
+            "lastPageRead = CASE WHEN totalPages > 0 THEN totalPages - 1 ELSE lastPageRead END " +
+            "WHERE mangaId = :mangaId",
+    )
+    suspend fun markAllChaptersRead(mangaId: Long)
 
     /**
      * Saves progress; marks the chapter read only once the last page is reached.
@@ -171,7 +206,7 @@ interface YomiDao {
     fun observeContinue(limit: Int): Flow<List<ContinueEntry>>
 }
 
-@Database(entities = [MangaEntity::class, ChapterEntity::class], version = 2)
+@Database(entities = [MangaEntity::class, ChapterEntity::class], version = 3)
 abstract class YomiDatabase : RoomDatabase() {
     abstract fun dao(): YomiDao
 }

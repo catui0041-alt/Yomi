@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import app.yomi.data.AppearanceSettingsStore
 import app.yomi.data.LibraryRepository
 import app.yomi.data.MIGRATION_1_2
+import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.source.SourceRegistry
@@ -45,7 +46,7 @@ object Graph {
         if (database != null) return
         val appContext = context.applicationContext
         database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
         val shelfLocation = ShelfLocation(appContext)
         shelfLocationStore = shelfLocation

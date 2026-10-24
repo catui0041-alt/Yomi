@@ -93,6 +93,7 @@ object BackupCodec {
                             put("author", title.manga.author.toJson())
                             put("description", title.manga.description.toJson())
                             put("inLibrary", JsonPrimitive(title.manga.inLibrary))
+                            put("favorite", JsonPrimitive(title.manga.favorite))
                             put("lastReadAt", JsonPrimitive(title.manga.lastReadAt))
                             put("addedAt", JsonPrimitive(title.manga.addedAt))
                             put("chapters", buildJsonArray {
@@ -194,6 +195,8 @@ object BackupCodec {
             author = local.author ?: fresh.author,
             description = local.description ?: fresh.description,
             inLibrary = local.inLibrary || fresh.inLibrary,
+            // A favorite is a deliberate act; neither side can unset the other.
+            favorite = local.favorite || fresh.favorite,
             lastReadAt = maxOf(local.lastReadAt, fresh.lastReadAt),
             addedAt = earliest(local.addedAt, fresh.addedAt),
         )
@@ -266,6 +269,7 @@ object BackupCodec {
             author = obj.optionalString("author", MAX_NAME),
             description = obj.optionalString("description", MAX_DESCRIPTION),
             inLibrary = obj.optionalBoolean("inLibrary"),
+            favorite = obj.optionalBoolean("favorite"),
             lastReadAt = obj.optionalLong("lastReadAt").coerceAtLeast(0),
             addedAt = obj.optionalLong("addedAt").coerceAtLeast(0),
         )

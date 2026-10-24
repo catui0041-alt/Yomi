@@ -19,9 +19,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,10 +85,12 @@ fun MangaScreen(
     val chapters by Graph.library.observeChapters(mangaId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var inLibrary by remember { mutableStateOf(false) }
+    var favorite by remember { mutableStateOf(false) }
 
     LaunchedEffect(mangaId) {
         manga = Graph.library.manga(mangaId)
         inLibrary = manga?.inLibrary == true
+        favorite = manga?.favorite == true
     }
 
     val resume = remember(chapters) { resumeChapter(chapters) }
@@ -104,6 +112,32 @@ fun MangaScreen(
                             icon = Icons.AutoMirrored.Rounded.ArrowBack,
                             label = stringResource(R.string.manga_back),
                             onClick = onBack,
+                        )
+                    },
+                    actions = {
+                        YIconButton(
+                            icon = if (favorite) {
+                                Icons.Rounded.Favorite
+                            } else {
+                                Icons.Rounded.FavoriteBorder
+                            },
+                            label = stringResource(
+                                if (favorite) {
+                                    R.string.manga_favorite_remove
+                                } else {
+                                    R.string.manga_favorite_add
+                                },
+                            ),
+                            tint = if (favorite) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            onClick = {
+                                val next = !favorite
+                                favorite = next
+                                scope.launch { Graph.library.setFavorite(mangaId, next) }
+                            },
                         )
                     },
                 )
@@ -216,6 +250,12 @@ fun MangaScreen(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
+                    YIconButton(
+                        icon = Icons.Rounded.DoneAll,
+                        label = stringResource(R.string.manga_mark_all_read),
+                        enabled = chapters.any { !it.read },
+                        onClick = { scope.launch { Graph.library.markAllChaptersRead(mangaId) } },
+                    )
                     Text(
                         text = stringResource(
                             R.string.manga_read_summary,
@@ -244,6 +284,11 @@ fun MangaScreen(
                     chapter = chapter,
                     current = chapter.url == resume?.url && !chapter.read,
                     onClick = { onOpenChapter(chapter.url) },
+                    onSetRead = { read ->
+                        scope.launch {
+                            Graph.library.setChapterRead(mangaId, chapter.url, read)
+                        }
+                    },
                 )
             }
         }
@@ -255,7 +300,9 @@ private fun ChapterRow(
     chapter: ChapterEntity,
     current: Boolean,
     onClick: () -> Unit,
+    onSetRead: (Boolean) -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     Column {
         Row(
             modifier = Modifier
@@ -325,6 +372,32 @@ private fun ChapterRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
+            }
+            Box {
+                YIconButton(
+                    icon = Icons.Rounded.MoreVert,
+                    label = stringResource(R.string.manga_chapter_actions),
+                    onClick = { menu = true },
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (chapter.read) {
+                                        R.string.manga_mark_unread
+                                    } else {
+                                        R.string.manga_mark_read
+                                    },
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menu = false
+                            onSetRead(!chapter.read)
+                        },
+                    )
+                }
             }
         }
         YRule(modifier = Modifier.padding(start = YSpace.gutter))

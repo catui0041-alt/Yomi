@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MIGRATION_1_2
+import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.MangaEntity
 import app.yomi.data.YomiDatabase
 import kotlinx.coroutines.flow.first
@@ -41,7 +42,7 @@ class LibraryDatabaseTest {
     }
 
     private fun open(): YomiDatabase = Room.databaseBuilder(context, YomiDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build().also { database = it }
 
     private fun title(id: Long, inLibrary: Boolean = true) = MangaEntity(
@@ -91,6 +92,38 @@ class LibraryDatabaseTest {
         assertEquals(3, chapter.totalPages)
         reopened.setInLibrary(1, true)
         assertEquals(1f, reopened.observeLibraryEntries().first().single().progress, 0f)
+    }
+
+    @Test
+    fun versionTwoLibraryAddsFavoriteOffAndKeepsProgress() = runBlocking {
+        val schema = instrumentation.context.assets
+            .open("app.yomi.data.YomiDatabase/2.json").bufferedReader().use { it.readText() }
+        val old = JSONObject(schema).getJSONObject("database")
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+            val entities = old.getJSONArray("entities")
+            for (index in 0 until entities.length()) {
+                val entity = entities.getJSONObject(index)
+                val table = entity.getString("tableName")
+                sqlite.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) for (item in 0 until indices.length()) {
+                    sqlite.execSQL(indices.getJSONObject(item).getString("createSql").replace("\${TABLE_NAME}", table))
+                }
+            }
+            val setup = old.getJSONArray("setupQueries")
+            for (index in 0 until setup.length()) sqlite.execSQL(setup.getString(index))
+            sqlite.execSQL("INSERT INTO manga VALUES (1, 'local', 'two', 'V2 title', NULL, NULL, NULL, 1, 900, 100)")
+            sqlite.execSQL("INSERT INTO chapter VALUES (1, '2', 'الفصل ٢', 2, 0, 4, 0, 800, 10)")
+            sqlite.version = 2
+        }
+
+        val dao = open().dao()
+        val entry = dao.observeLibraryEntries().first().single()
+        assertEquals("V2 title", entry.manga.title)
+        assertFalse(entry.manga.favorite)
+        assertEquals(4, dao.chapters(1).single().lastPageRead)
+        dao.setFavorite(1, true)
+        assertTrue(requireNotNull(dao.manga(1)).favorite)
     }
 
     @Test

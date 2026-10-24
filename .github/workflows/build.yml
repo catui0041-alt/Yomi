@@ -60,6 +60,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # Room's exported schemas are the input for future migration tests. They
+      # are generated during KSP, so CI is the only place this phone can capture
+      # them for review and commit.
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: error
+          retention-days: 30
+
   ui:
     name: Release UI (${{ matrix.locale }}, API 35)
     runs-on: ubuntu-latest

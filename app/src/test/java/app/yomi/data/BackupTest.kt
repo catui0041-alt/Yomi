@@ -31,6 +31,7 @@ class BackupTest {
                         inLibrary = true,
                         lastReadAt = 42,
                         addedAt = 7,
+                        favorite = true,
                     ),
                     chapters = listOf(
                         ChapterEntity(
@@ -87,6 +88,7 @@ class BackupTest {
                 inLibrary = false,
                 lastReadAt = 200,
                 addedAt = 50,
+                favorite = false,
             ),
             chapters = listOf(
                 chapter(id, "Alpha/1", page = 20, read = false),
@@ -105,6 +107,7 @@ class BackupTest {
                 inLibrary = true,
                 lastReadAt = 100,
                 addedAt = 80,
+                favorite = true,
             ),
             chapters = listOf(
                 chapter(id, "Alpha/1", page = 5, read = true),
@@ -118,6 +121,7 @@ class BackupTest {
         assertEquals("file:///new.jpg", merged.manga.coverUrl)
         assertEquals("Author", merged.manga.author)
         assertTrue(merged.manga.inLibrary)
+        assertTrue(merged.manga.favorite)
         assertEquals(200L, merged.manga.lastReadAt)
         assertEquals(50L, merged.manga.addedAt)
         assertEquals(3, merged.chapters.size)
@@ -149,6 +153,16 @@ class BackupTest {
         )
 
         assertEquals(500L, decoded.titles.single().chapters.single().lastReadAt)
+    }
+
+    @Test
+    fun `a backup without a favorite field restores it as off`() {
+        val decoded = BackupCodec.decode(
+            """{"app":"Yomi","format":1,"titles":[{"sourceId":"local","url":"Alpha",""" +
+                """"title":"Alpha","inLibrary":true,"chapters":[]}]}""",
+        )
+
+        assertFalse(decoded.titles.single().manga.favorite)
     }
 
     @Test

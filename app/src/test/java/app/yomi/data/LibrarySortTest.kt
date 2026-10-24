@@ -10,6 +10,7 @@ class LibrarySortTest {
         title: String,
         lastReadAt: Long = 0L,
         addedAt: Long = 0L,
+        favorite: Boolean = false,
     ) = MangaEntity(
         id = id,
         sourceId = "local",
@@ -21,6 +22,7 @@ class LibrarySortTest {
         inLibrary = true,
         lastReadAt = lastReadAt,
         addedAt = addedAt,
+        favorite = favorite,
     )
 
     private val shelf = listOf(
@@ -114,5 +116,38 @@ class LibrarySortTest {
         assertEquals(0.25f, row.progress, 0.0001f)
         assertEquals(0f, row.copy(totalChapters = 0, readChapters = 4).progress, 0.0001f)
         assertEquals(1f, row.copy(readChapters = 99).progress, 0.0001f)
+    }
+
+    @Test
+    fun `unread filter needs at least one unread chapter`() {
+        val rows = listOf(
+            LibraryEntry(
+                manga(id = 1, title = "Finished", favorite = true),
+                totalChapters = 4,
+                readChapters = 4,
+            ),
+            LibraryEntry(
+                manga(id = 2, title = "In progress"),
+                totalChapters = 3,
+                readChapters = 1,
+            ),
+            LibraryEntry(
+                manga(id = 3, title = "No chapters yet"),
+                totalChapters = 0,
+                readChapters = 0,
+            ),
+        )
+
+        assertEquals(rows, filterLibraryEntries(rows, LibraryFilter.All))
+        assertEquals(
+            listOf(2L),
+            filterLibraryEntries(rows, LibraryFilter.Unread).map { it.manga.id },
+        )
+        assertEquals(
+            listOf(1L),
+            filterLibraryEntries(rows, LibraryFilter.Favorites).map { it.manga.id },
+        )
+        assertEquals(2, rows[1].unreadChapters)
+        assertEquals(0, rows[2].unreadChapters)
     }
 }
