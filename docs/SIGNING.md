@@ -6,7 +6,7 @@
 
 - **Subject**: `CN=Yomi, OU=Release, O=Yomi, L=Local, ST=Local, C=SA`
 - **SHA-256 fingerprint**:
-  `F2:68:0E:12:F7:15:CD:A1:F3:FE:48:5C:3F:A0:CD:7F:CB:15:C3:B6:58:22:EE:78:80:2A:A7:10:6B:A6:90:8C`
+  `4B:E8:D1:47:37:11:01:BE:AE:7C:25:02:B1:D5:1A:46:30:CC:83:53:39:F5:30:F6:F6:AB:43:23:24:FA:B3:09`
 - **الخوارزمية**: RSA 4096، صلاحية 10000 يوم.
 
 ## أين المفتاح؟
