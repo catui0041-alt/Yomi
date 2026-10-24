@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -648,13 +649,25 @@ private fun PageImage(
         Modifier.fillMaxSize()
     }
 
+    // Coil 2.7 has no AsyncImagePainter.restart(), so retrying means asking for a
+    // fresh request: a changed memory-cache key makes the same file or URL load
+    // again without duplicating the page in the cache under its normal key.
+    val context = LocalContext.current
+    var retry by remember(page?.url) { mutableIntStateOf(0) }
+    val request = remember(page?.url, retry) {
+        ImageRequest.Builder(context)
+            .data(page?.url)
+            .memoryCacheKey(page?.url?.let { "$it#retry=$retry" })
+            .build()
+    }
+
     val pageDescription = if (page != null) {
         stringResource(R.string.reader_page_description, page.index + 1)
     } else {
         null
     }
     SubcomposeAsyncImage(
-        model = page?.url,
+        model = request,
         contentDescription = pageDescription,
         contentScale = ContentScale.Fit,
         modifier = modifier,
@@ -668,9 +681,6 @@ private fun PageImage(
             }
         },
         error = {
-            // Capture the painter before entering BoxScope: inside the error
-            // slot's nested layout the implicit receiver is no longer this scope.
-            val imagePainter = painter
             Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -692,7 +702,7 @@ private fun PageImage(
                         modifier = Modifier
                             .clip(RoundedCornerShape(YRadius.pill))
                             .background(Color.White.copy(alpha = 0.10f))
-                            .clickable(role = Role.Button) { imagePainter.restart() }
+                            .clickable(role = Role.Button) { retry++ }
                             .padding(horizontal = YSpace.md, vertical = YSpace.xs),
                     )
                 }
