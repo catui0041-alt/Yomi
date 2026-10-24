@@ -12,6 +12,9 @@ composeBom = "2025.10.01"
 room = "2.7.0"
 coil = "2.7.0"
 coroutines = "1.10.2"
+# Runtime only: the backup writer maps fields by hand, so the serialization
+# compiler plugin is deliberately not applied.
+serialization = "1.9.0"
 junit = "4.13.2"
 
 [libraries]
@@ -35,6 +38,7 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

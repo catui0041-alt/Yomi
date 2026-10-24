@@ -5,8 +5,15 @@ import kotlinx.coroutines.flow.Flow
 /**
  * The single door to the catalogue. UI code never touches the DAO, so the storage
  * engine can change (Room now, something else later) without touching a screen.
+ *
+ * [transaction] defaults to running the block directly so pure unit tests do not
+ * need a database; production passes Room's `withTransaction`. A restore touches
+ * two tables and must not stop halfway.
  */
-class LibraryRepository(private val dao: YomiDao) {
+class LibraryRepository(
+    private val dao: YomiDao,
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { block -> block() },
+) {
 
     fun observeLibrary(): Flow<List<MangaEntity>> = dao.observeLibrary()
 
@@ -23,16 +30,84 @@ class LibraryRepository(private val dao: YomiDao) {
     /** True when the row is new; false when it already existed and was refreshed. */
     suspend fun saveManga(manga: MangaEntity): Boolean {
         val existing = dao.manga(manga.id)
-        dao.upsertManga(manga.copy(addedAt = existing?.addedAt ?: manga.addedAt))
+        dao.upsertManga(
+            manga.copy(
+                // A refresh may bring better metadata, but it never erases a fact
+                // the reader produced: history outranks a filename listing.
+                addedAt = existing?.addedAt ?: manga.addedAt,
+                lastReadAt = maxOf(existing?.lastReadAt ?: 0L, manga.lastReadAt),
+                inLibrary = manga.inLibrary || existing?.inLibrary == true,
+                coverUrl = manga.coverUrl ?: existing?.coverUrl,
+                author = manga.author ?: existing?.author,
+                description = manga.description ?: existing?.description,
+            ),
+        )
         return existing == null
     }
 
-    suspend fun saveChapters(chapters: List<ChapterEntity>) = dao.upsertChapters(chapters)
+    /**
+     * Refreshes chapter metadata while keeping everything the reader earned:
+     * a re-scan must not reset `read` or send someone back to page 1.
+     */
+    suspend fun saveChapters(chapters: List<ChapterEntity>) {
+        if (chapters.isEmpty()) return
+
+        val earned = chapters.groupBy { it.mangaId }
+            .flatMap { (id, _) -> dao.chapters(id) }
+            .associateBy { it.mangaId to it.url }
+
+        dao.upsertChapters(
+            chapters.map { fresh ->
+                val old = earned[fresh.mangaId to fresh.url] ?: return@map fresh
+                fresh.copy(
+                    read = old.read || fresh.read,
+                    lastPageRead = maxOf(old.lastPageRead, fresh.lastPageRead),
+                )
+            },
+        )
+    }
 
     suspend fun setInLibrary(id: Long, inLibrary: Boolean) = dao.setInLibrary(id, inLibrary)
 
     suspend fun recordRead(mangaId: Long, chapterUrl: String, page: Int, total: Int) {
         dao.markRead(mangaId, chapterUrl, page, total)
         dao.touch(mangaId, System.currentTimeMillis())
+    }
+
+    /** Everything needed to rebuild this library on another device. */
+    suspend fun snapshot(): BackupSnapshot {
+        val chapters = dao.allChapters().groupBy { it.mangaId }
+        return BackupSnapshot(
+            createdAt = System.currentTimeMillis(),
+            titles = dao.allManga().map { manga ->
+                BackupTitle(manga, chapters[manga.id].orEmpty())
+            },
+        )
+    }
+
+    /**
+     * Restores a backup by merging it with what is here. See [BackupCodec.merge]
+     * for the rules; the important one is that nothing local is deleted.
+     */
+    suspend fun restore(backup: BackupSnapshot): RestoreReport {
+        val current = snapshot()
+        val merged = BackupCodec.merge(current.titles, backup.titles)
+        val incomingIds = backup.titles.map { it.manga.id }.toSet()
+        val toWrite = merged.filter { it.manga.id in incomingIds }
+        val added = backup.titles.count { incoming -> current.titles.none { it.manga.id == incoming.manga.id } }
+
+        transaction {
+            toWrite.forEach { title ->
+                dao.upsertManga(title.manga)
+                if (title.chapters.isNotEmpty()) dao.upsertChapters(title.chapters)
+            }
+        }
+
+        return RestoreReport(
+            restored = backup.titles.size,
+            added = added,
+            updated = backup.titles.size - added,
+            chapters = backup.titles.sumOf { it.chapters.size },
+        )
     }
 }

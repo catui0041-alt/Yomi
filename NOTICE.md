@@ -19,6 +19,7 @@ inside a closed-source application.
 | Material Icons Extended (`androidx.compose.material:material-icons-extended`) | Apache-2.0 | Icon set: Google Material Icons |
 | Kotlin standard library (`org.jetbrains.kotlin`) | Apache-2.0 | |
 | kotlinx.coroutines (`org.jetbrains.kotlinx`) | Apache-2.0 | |
+| kotlinx.serialization JSON (`org.jetbrains.kotlinx:kotlinx-serialization-json`) | Apache-2.0 | JSON parsing/writing for backup files; no compiler plugin |
 | Coil (`io.coil-kt:coil-compose`) | Apache-2.0 | Image loading |
 
 ## Build-time only (not distributed in the APK)

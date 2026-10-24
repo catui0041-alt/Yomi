@@ -91,6 +91,13 @@ interface YomiDao {
     @Query("UPDATE manga SET lastReadAt = :time WHERE id = :id")
     suspend fun touch(id: Long, time: Long)
 
+    /** Every row, including titles that left the library: history is part of a backup. */
+    @Query("SELECT * FROM manga ORDER BY id ASC")
+    suspend fun allManga(): List<MangaEntity>
+
+    @Query("SELECT * FROM chapter ORDER BY mangaId ASC, number ASC")
+    suspend fun allChapters(): List<ChapterEntity>
+
     @Query("SELECT * FROM manga WHERE inLibrary = 0 ORDER BY addedAt DESC LIMIT 30")
     fun observeRecent(): Flow<List<MangaEntity>>
 

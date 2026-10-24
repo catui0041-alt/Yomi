@@ -20,19 +20,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import app.yomi.BuildConfig
 import app.yomi.Graph
+import app.yomi.data.BackupCodec
+import app.yomi.data.BackupStore
+import app.yomi.data.StorageTools
 import app.yomi.design.YCard
 import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.YSectionHeader
 import app.yomi.design.YTopBar
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Settings and provenance.
@@ -44,7 +56,14 @@ import app.yomi.design.YTopBar
 @Composable
 fun MoreScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val chosenTree by Graph.shelfLocation.tree.collectAsState()
+
+    var backupBusy by remember { mutableStateOf(false) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var cacheBytes by remember { mutableStateOf<Long?>(null) }
+    var cacheBusy by remember { mutableStateOf(false) }
+    var cacheStatus by remember { mutableStateOf<String?>(null) }
 
     val chooseFolder = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -65,6 +84,59 @@ fun MoreScreen() {
                 ).show()
             }
         }
+    }
+
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            backupBusy = true
+            backupStatus = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val snapshot = Graph.library.snapshot()
+                        val json = BackupCodec.encode(snapshot)
+                        BackupStore(context.contentResolver).write(uri, json)
+                        val chapters = snapshot.titles.sumOf { it.chapters.size }
+                        "Backup saved: ${snapshot.titles.size} titles · $chapters chapters."
+                    }
+                }
+                backupStatus = result.getOrElse {
+                    "Export failed: ${it.message ?: it::class.simpleName}"
+                }
+                backupBusy = false
+            }
+        }
+    }
+
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            backupBusy = true
+            backupStatus = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val text = BackupStore(context.contentResolver).read(uri)
+                        val backup = BackupCodec.decode(text)
+                        val report = Graph.library.restore(backup)
+                        "Restored ${report.restored} titles " +
+                            "(${report.added} new, ${report.updated} updated) · " +
+                            "${report.chapters} chapters."
+                    }
+                }
+                backupStatus = result.getOrElse {
+                    "Restore failed: ${it.message ?: it::class.simpleName}"
+                }
+                backupBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = withContext(Dispatchers.IO) { StorageTools.bytesIn(context.cacheDir) }
     }
 
     LazyColumn(
@@ -110,6 +182,49 @@ fun MoreScreen() {
         }
 
         item {
+            YSectionHeader(
+                title = "Backup",
+                supporting = "Carry the library, history and progress to another device",
+            )
+            YCard {
+                Text(
+                    text = "A backup is a versioned JSON document. Restoring merges it " +
+                        "with this device: nothing is deleted, and the later reading " +
+                        "position wins. Covers that point at another device's files may " +
+                        "not load, but titles and progress are kept.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(YSpace.md))
+                MoreAction(
+                    label = if (backupBusy) "Working…" else "Export backup",
+                    enabled = !backupBusy,
+                    onClick = {
+                        exportBackup.launch("yomi-backup-${LocalDate.now()}.json")
+                    },
+                )
+                Spacer(Modifier.height(YSpace.xs))
+                MoreAction(
+                    label = "Restore backup",
+                    enabled = !backupBusy,
+                    onClick = {
+                        importBackup.launch(
+                            arrayOf("application/json", "text/plain", "application/octet-stream"),
+                        )
+                    },
+                )
+                if (backupStatus != null) {
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = backupStatus.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
             YSectionHeader(title = "Storage", supporting = "Where this device keeps its shelf")
             YCard {
                 Text(
@@ -121,7 +236,7 @@ fun MoreScreen() {
                 Text(
                     text = if (chosenTree == null) {
                         "App-private. No storage permission is requested, and no file " +
-                            "leaves the device."
+                            "leaves the device except a backup you export yourself."
                     } else {
                         "Read in place through the system picker. Only archives are cached " +
                             "temporarily while reading; nothing is uploaded."
@@ -130,13 +245,13 @@ fun MoreScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
-                ShelfAction(
+                MoreAction(
                     label = if (chosenTree == null) "Choose a folder" else "Choose another folder",
                     onClick = { chooseFolder.launch(null) },
                 )
                 if (chosenTree != null) {
                     Spacer(Modifier.height(YSpace.xs))
-                    ShelfAction(
+                    MoreAction(
                         label = "Use the app folder",
                         onClick = { Graph.shelfLocation.clear() },
                     )
@@ -147,6 +262,64 @@ fun MoreScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        item {
+            YSectionHeader(
+                title = "Temporary files",
+                supporting = "Extracted archives and image cache",
+            )
+            YCard {
+                Text(
+                    text = when (val bytes = cacheBytes) {
+                        null -> "Calculating…"
+                        else -> StorageTools.formatBytes(bytes)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(YSpace.xs))
+                Text(
+                    text = "Clearing these files never touches the database, your reading " +
+                        "progress, or the folder you chose. They are rebuilt on demand.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(YSpace.md))
+                MoreAction(
+                    label = if (cacheBusy) "Clearing…" else "Clear cache",
+                    enabled = !cacheBusy && (cacheBytes ?: 0L) > 0L,
+                    onClick = {
+                        cacheBusy = true
+                        cacheStatus = null
+                        scope.launch {
+                            val freed = withContext(Dispatchers.IO) {
+                                val before = StorageTools.bytesIn(context.cacheDir)
+                                StorageTools.clear(context.cacheDir)
+                                val after = StorageTools.bytesIn(context.cacheDir)
+                                (before - after).coerceAtLeast(0)
+                            }
+                            cacheBytes = withContext(Dispatchers.IO) {
+                                StorageTools.bytesIn(context.cacheDir)
+                            }
+                            cacheStatus = if (freed > 0) {
+                                "Freed ${StorageTools.formatBytes(freed)}."
+                            } else {
+                                "Nothing to clear."
+                            }
+                            cacheBusy = false
+                        }
+                    },
+                )
+                if (cacheStatus != null) {
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = cacheStatus.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -185,14 +358,22 @@ fun MoreScreen() {
 }
 
 @Composable
-private fun ShelfAction(label: String, onClick: () -> Unit) {
+private fun MoreAction(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = if (enabled) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        },
         modifier = Modifier
             .clip(RoundedCornerShape(YRadius.control))
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = YSpace.xs),
     )
 }

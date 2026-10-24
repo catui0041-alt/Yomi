@@ -6,9 +6,6 @@ import app.yomi.source.SPage
 import app.yomi.source.Source
 import app.yomi.source.SourceRegistry
 import app.yomi.source.mangaId
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,6 +110,30 @@ class ShelfImporterTest {
     }
 
     @Test
+    fun `rescanning the shelf keeps reading progress and completion`() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        val importer = ShelfImporter(
+            FakeSource(listOf(SManga(url = "Alpha", title = "Alpha"))),
+            repo,
+        )
+        importer.importAll()
+        val id = mangaId("fake", "Alpha")
+
+        // Page 12 of chapter one, then the last page of chapter two.
+        repo.recordRead(id, "Alpha/1", page = 12, total = 40)
+        repo.recordRead(id, "Alpha/2", page = 39, total = 40)
+
+        importer.importAll()
+
+        assertEquals(12, dao.chapterRows[id to "Alpha/1"]?.lastPageRead)
+        assertFalse(dao.chapterRows[id to "Alpha/1"]?.read ?: true)
+        assertTrue(dao.chapterRows[id to "Alpha/2"]?.read == true)
+        assertEquals(39, dao.chapterRows[id to "Alpha/2"]?.lastPageRead)
+        assertTrue((dao.mangaRows[id]?.lastReadAt ?: 0L) > 0L)
+    }
+
+    @Test
     fun `registry resolves installed sources and refuses unknown ids`() {
         val registry = SourceRegistry(listOf(FakeSource(emptyList())))
         assertNotNull(registry.byId("fake"))
@@ -136,58 +157,5 @@ class ShelfImporterTest {
         )
 
         override suspend fun pages(chapter: SChapter): List<SPage> = emptyList()
-    }
-
-    /** In-memory stand-in for [YomiDao]; no Android runtime involved. */
-    private class FakeDao : YomiDao {
-        val mangaRows = linkedMapOf<Long, MangaEntity>()
-        val chapterRows = linkedMapOf<Pair<Long, String>, ChapterEntity>()
-        private val libraryFlow = MutableStateFlow<List<MangaEntity>>(emptyList())
-        private val chapterFlow = MutableStateFlow<List<ChapterEntity>>(emptyList())
-
-        override fun observeLibrary(): Flow<List<MangaEntity>> = libraryFlow
-
-        override fun observeRecent(): Flow<List<MangaEntity>> =
-            libraryFlow.map { list -> list.filter { !it.inLibrary } }
-
-        override fun observeHistory(): Flow<List<MangaEntity>> =
-            libraryFlow.map { list -> list.filter { it.lastReadAt > 0 }.sortedByDescending { it.lastReadAt } }
-
-        override suspend fun manga(id: Long): MangaEntity? = mangaRows[id]
-
-        override fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> =
-            chapterFlow.map { list -> list.filter { it.mangaId == mangaId } }
-
-        override suspend fun chapters(mangaId: Long): List<ChapterEntity> =
-            chapterRows.values.filter { it.mangaId == mangaId }.sortedBy { it.number }
-
-        override suspend fun upsertManga(manga: MangaEntity) {
-            mangaRows[manga.id] = manga
-            libraryFlow.value = mangaRows.values.toList()
-        }
-
-        override suspend fun upsertChapters(chapters: List<ChapterEntity>) {
-            chapters.forEach { chapterRows[it.mangaId to it.url] = it }
-            chapterFlow.value = chapterRows.values.toList()
-        }
-
-        override suspend fun setInLibrary(id: Long, inLibrary: Boolean) {
-            mangaRows[id]?.let { mangaRows[id] = it.copy(inLibrary = inLibrary) }
-            libraryFlow.value = mangaRows.values.toList()
-        }
-
-        override suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int) {
-            val key = mangaId to url
-            chapterRows[key]?.let {
-                chapterRows[key] = it.copy(
-                    lastPageRead = page,
-                    read = it.read || page >= total - 1,
-                )
-            }
-        }
-
-        override suspend fun touch(id: Long, time: Long) {
-            mangaRows[id]?.let { mangaRows[id] = it.copy(lastReadAt = time) }
-        }
     }
 }

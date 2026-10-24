@@ -10,6 +10,7 @@
 | Jetpack Compose (ui, foundation, material3) | Apache-2.0 | نعم |
 | Material Icons Extended | Apache-2.0 | نعم |
 | Kotlin stdlib + kotlinx.coroutines | Apache-2.0 | نعم |
+| kotlinx.serialization JSON | Apache-2.0 | نعم (JSON للنسخ الاحتياطي فقط، بلا Compose plugin) |
 | Coil 2.7 | Apache-2.0 | نعم |
 | JUnit 4 (اختبارات فقط، لا يُوزّع) | EPL-1.0 | لا يخصّ التوزيع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |

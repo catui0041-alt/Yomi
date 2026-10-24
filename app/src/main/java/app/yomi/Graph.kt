@@ -2,6 +2,7 @@ package app.yomi
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import app.yomi.data.LibraryRepository
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
@@ -27,7 +28,10 @@ object Graph {
     val library: LibraryRepository
         get() {
             val db = requireNotNull(database) { "Graph.init() must run before the UI" }
-            return cache ?: LibraryRepository(db.dao()).also { cache = it }
+            return cache ?: LibraryRepository(
+                dao = db.dao(),
+                transaction = { block -> db.withTransaction { block() } },
+            ).also { cache = it }
         }
 
     private var cache: LibraryRepository? = null
