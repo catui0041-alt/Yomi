@@ -42,7 +42,7 @@ inside a closed-source application.
 | Compose UI Test JUnit4 1.9.4 (`androidx.compose.ui:ui-test-junit4`, BOM 2025.10.01) | Apache-2.0 |
 | UIAutomator 2.3.0 (`androidx.test.uiautomator:uiautomator`) | Apache-2.0 |
 | Error Prone annotations 2.36.0 (`com.google.errorprone:error_prone_annotations`, test APK only) | Apache-2.0 |
-| AndroidX Tracing 1.2.0 (`androidx.tracing:tracing`, test APK only) | Apache-2.0 |
+| AndroidX Tracing 1.2.0 (`androidx.tracing:tracing`, kept in the release APK for instrumentation) | Apache-2.0 |
 | Keiyoushi Comic Fury 1.6.0, Pepper&Carrot 1.6.0, Webtoons 1.6.2 (pinned external APK fixtures in `compatibility/fixtures.json`; downloaded only on GitHub) | Apache-2.0 |
 
 ## Original assets

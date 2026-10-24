@@ -17,3 +17,9 @@
 # Coil decodes through interfaces it looks up by name.
 -keep class coil.** { *; }
 -dontwarn coil.**
+
+# The release instrumentation APK's AndroidJUnitRunner resolves
+# androidx.tracing.Trace from the app classpath. The class arrives transitively
+# through core-ktx, but R8 removes it as unused; keep it so the release UI
+# tests can start. This does not enable tracing in Yomi itself.
+-keep class androidx.tracing.** { *; }
