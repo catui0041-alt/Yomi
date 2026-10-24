@@ -131,4 +131,7 @@ dependencies {
     // AndroidX Test references these annotations but omits them from its POM.
     // R8 needs the definitions when shrinking the release instrumentation APK.
     androidTestImplementation(libs.errorprone.annotations)
+    // AndroidJUnitRunner.onCreate calls androidx.tracing.Trace. Declare it
+    // explicitly so R8 keeps it in the release instrumentation APK.
+    androidTestImplementation(libs.androidx.tracing)
 }
