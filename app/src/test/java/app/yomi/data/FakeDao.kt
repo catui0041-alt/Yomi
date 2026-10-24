@@ -2,6 +2,7 @@ package app.yomi.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
@@ -18,6 +19,18 @@ internal class FakeDao : YomiDao {
     private val chapterFlow = MutableStateFlow<List<ChapterEntity>>(emptyList())
 
     override fun observeLibrary(): Flow<List<MangaEntity>> = libraryFlow
+
+    override fun observeLibraryEntries(): Flow<List<LibraryEntry>> =
+        combine(libraryFlow, chapterFlow) { mangas, chapters ->
+            mangas.filter { it.inLibrary }.map { manga ->
+                val own = chapters.filter { it.mangaId == manga.id }
+                LibraryEntry(
+                    manga = manga,
+                    totalChapters = own.size,
+                    readChapters = own.count { it.read },
+                )
+            }
+        }
 
     override fun observeRecent(): Flow<List<MangaEntity>> =
         libraryFlow.map { list -> list.filter { !it.inLibrary } }

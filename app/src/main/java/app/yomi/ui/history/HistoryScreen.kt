@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,10 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
+import app.yomi.R
 import app.yomi.data.ContinueEntry
 import app.yomi.design.YEmptyState
 import app.yomi.design.YRadius
@@ -48,7 +53,8 @@ fun HistoryScreen(
     onOpen: (Long) -> Unit,
     onResume: (Long, String) -> Unit,
 ) {
-    val history by Graph.library.observeContinue(50).collectAsState(initial = emptyList())
+    val historyFlow by Graph.library.observeContinue(50).collectAsState(initial = null)
+    val history = historyFlow.orEmpty()
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -62,22 +68,32 @@ fun HistoryScreen(
     ) {
         item {
             YTopBar(
-                title = "History",
+                title = stringResource(R.string.history_title),
                 horizontalPadding = 0.dp,
-                subtitle = when (history.size) {
-                    0 -> "Nothing read yet"
-                    1 -> "1 title"
-                    else -> "${history.size} titles"
+                subtitle = when {
+                    historyFlow == null -> stringResource(R.string.history_subtitle_loading)
+                    history.isEmpty() -> stringResource(R.string.history_subtitle_none)
+                    else -> pluralStringResource(R.plurals.title_count, history.size, history.size)
                 },
             )
         }
 
-        if (history.isEmpty()) {
+        if (historyFlow == null) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(YSpace.xxl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        } else if (history.isEmpty()) {
             item {
                 YEmptyState(
-                    title = "No reading history yet",
-                    body = "Open a chapter and this page remembers where you stopped — " +
-                        "even for titles that are not in the library.",
+                    title = stringResource(R.string.history_empty_title),
+                    body = stringResource(R.string.history_empty_body),
                 )
             }
         } else {
@@ -150,18 +166,24 @@ private fun HistoryRow(entry: ContinueEntry, onClick: () -> Unit) {
     }
 }
 
+@Composable
 private fun progressLabel(entry: ContinueEntry): String = when {
-    entry.chapterRead -> "Finished · open the title"
-    entry.totalPages > 0 -> "Page ${(entry.page + 1).coerceAtMost(entry.totalPages)} of ${entry.totalPages}"
-    else -> "In progress"
+    entry.chapterRead -> stringResource(R.string.history_finished)
+    entry.totalPages > 0 -> stringResource(
+        R.string.history_page,
+        (entry.page + 1).coerceAtMost(entry.totalPages),
+        entry.totalPages,
+    )
+    else -> stringResource(R.string.history_in_progress)
 }
 
+@Composable
 private fun lastReadLabel(then: Long): String {
-    if (then <= 0L) return "Not read yet"
+    if (then <= 0L) return stringResource(R.string.history_not_read)
     val relative = DateUtils.getRelativeTimeSpanString(
         then,
         System.currentTimeMillis(),
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
-    return "Last read $relative"
+    return stringResource(R.string.history_last_read, relative)
 }

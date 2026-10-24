@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import app.yomi.data.LibraryRepository
 import app.yomi.data.MIGRATION_1_2
-import app.yomi.data.OnboardingStore
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.source.SourceRegistry
@@ -28,7 +27,6 @@ object Graph {
     private var readerSettingsStore: ReaderSettingsStore? = null
     private var shelfLocationStore: ShelfLocation? = null
     private var demoSource: DemoSource? = null
-    private var onboardingStore: OnboardingStore? = null
 
     val library: LibraryRepository
         get() {
@@ -54,7 +52,6 @@ object Graph {
         val demo = DemoSource(appContext)
         demoSource = demo
         registry = SourceRegistry(listOf(local, demo))
-        onboardingStore = OnboardingStore(appContext)
         // Read before the first frame: a saved RTL chapter must not flash LTR.
         readerSettingsStore = ReaderSettingsStore(appContext)
     }
@@ -62,8 +59,6 @@ object Graph {
     fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
 
     fun demo(): DemoSource = requireNotNull(demoSource) { "Graph not initialised" }
-
-    fun onboarding(): OnboardingStore = requireNotNull(onboardingStore) { "Graph not initialised" }
 
     fun sources(): SourceRegistry = requireNotNull(registry) { "Graph not initialised" }
 

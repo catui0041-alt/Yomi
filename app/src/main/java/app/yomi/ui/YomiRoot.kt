@@ -20,7 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import app.yomi.Graph
+import androidx.compose.ui.res.stringResource
+import app.yomi.R
 import app.yomi.design.YBottomBar
 import app.yomi.design.YNavItem
 import app.yomi.design.YSpace
@@ -32,7 +33,6 @@ import app.yomi.ui.library.LibraryScreen
 import app.yomi.ui.manga.MangaScreen
 import app.yomi.ui.more.MoreScreen
 import app.yomi.ui.reader.ReaderScreen
-import app.yomi.ui.welcome.WelcomeScreen
 
 /**
  * The whole navigation of the app, in one function.
@@ -41,26 +41,21 @@ import app.yomi.ui.welcome.WelcomeScreen
  * a stack: everything else lives inside a screen. The three pieces of state below
  * are primitives on purpose, so process death restores them without a custom Saver.
  *
- * The welcome screen is not a destination in that stack. It is a first-run state
- * that sits before it, and its "open the guide" action is allowed to land straight
- * in the reader: the fastest honest proof that the app works is a readable page.
+ * The library is the first real screen. There is no welcome gate: a new install
+ * lands on the shelf, where the empty state itself offers the local folder, the
+ * backup restore and the optional guide. The guide remains a normal title, so it
+ * can be opened later without blocking the library.
  */
 @Composable
 fun YomiRoot() {
     var tab by rememberSaveable { mutableStateOf(0) }
     var mangaId by rememberSaveable { mutableStateOf<Long?>(null) }
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var welcome by rememberSaveable { mutableStateOf(!Graph.onboarding().isComplete()) }
     var splash by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         splashHold()
         splash = false
-    }
-
-    BackHandler(enabled = welcome && !splash) {
-        Graph.onboarding().complete()
-        welcome = false
     }
 
     val openManga = { id: Long ->
@@ -78,7 +73,7 @@ fun YomiRoot() {
         mangaId = null
     }
 
-    BackHandler(enabled = !welcome && mangaId != null) {
+    BackHandler(enabled = mangaId != null) {
         if (chapterUrl != null) {
             chapterUrl = null
         } else {
@@ -86,82 +81,67 @@ fun YomiRoot() {
         }
     }
 
+    val destinations = listOf(
+        YNavItem(stringResource(R.string.tab_library), Icons.Outlined.Collections),
+        YNavItem(stringResource(R.string.tab_browse), Icons.Outlined.Explore),
+        YNavItem(stringResource(R.string.tab_history), Icons.Outlined.History),
+        YNavItem(stringResource(R.string.tab_more), Icons.Outlined.Tune),
+    )
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (!splash) {
-            if (welcome) {
-                WelcomeScreen(
-                    onDone = { welcome = false },
-                    onOpenGuide = { id, url ->
-                        Graph.onboarding().complete()
-                        welcome = false
-                        tab = 0
-                        resume(id, url)
-                    },
+            when {
+                mangaId != null && chapterUrl != null -> ReaderScreen(
+                    mangaId = mangaId!!,
+                    chapterUrl = chapterUrl!!,
+                    onBack = closeReader,
+                    onOpenChapter = openChapter,
                 )
-            } else {
-                when {
-                    mangaId != null && chapterUrl != null -> ReaderScreen(
-                        mangaId = mangaId!!,
-                        chapterUrl = chapterUrl!!,
-                        onBack = closeReader,
-                        onOpenChapter = openChapter,
-                    )
 
-                    mangaId != null -> MangaScreen(
-                        mangaId = mangaId!!,
-                        onOpenChapter = openChapter,
-                        onBack = closeManga,
-                    )
+                mangaId != null -> MangaScreen(
+                    mangaId = mangaId!!,
+                    onOpenChapter = openChapter,
+                    onBack = closeManga,
+                )
 
-                    else -> {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            when (tab) {
-                                0 -> LibraryScreen(
-                                    onOpen = openManga,
-                                    onResume = resume,
-                                    onOpenGuide = { id, url ->
-                                        welcome = false
-                                        tab = 0
-                                        resume(id, url)
-                                    },
-                                    onChooseWelcome = {
-                                        Graph.onboarding().reset()
-                                        welcome = true
-                                    },
-                                )
+                else -> {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        when (tab) {
+                            0 -> LibraryScreen(
+                                onOpen = openManga,
+                                onResume = resume,
+                                onOpenGuide = { id, url ->
+                                    tab = 0
+                                    resume(id, url)
+                                },
+                                onBrowse = { tab = 1 },
+                            )
 
-                                1 -> BrowseScreen(
-                                    onOpen = openManga,
-                                    onOpenGuide = { id, url ->
-                                        welcome = false
-                                        tab = 0
-                                        resume(id, url)
-                                    },
-                                )
+                            1 -> BrowseScreen(
+                                onOpen = openManga,
+                                onOpenGuide = { id, url ->
+                                    tab = 0
+                                    resume(id, url)
+                                },
+                            )
 
-                                2 -> HistoryScreen(onOpen = openManga, onResume = resume)
-                                else -> MoreScreen(
-                                    onReplayWelcome = {
-                                        Graph.onboarding().reset()
-                                        welcome = true
-                                    },
-                                    onOpenGuide = { id, url ->
-                                        welcome = false
-                                        tab = 0
-                                        resume(id, url)
-                                    },
-                                )
-                            }
-
-                            YBottomBar(
-                                items = DESTINATIONS,
-                                selected = tab,
-                                onSelect = { tab = it },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = YSpace.xs),
+                            2 -> HistoryScreen(onOpen = openManga, onResume = resume)
+                            else -> MoreScreen(
+                                onOpenGuide = { id, url ->
+                                    tab = 0
+                                    resume(id, url)
+                                },
                             )
                         }
+
+                        YBottomBar(
+                            items = destinations,
+                            selected = tab,
+                            onSelect = { tab = it },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = YSpace.xs),
+                        )
                     }
                 }
             }
@@ -175,10 +155,3 @@ fun YomiRoot() {
         }
     }
 }
-
-private val DESTINATIONS = listOf(
-    YNavItem("Library", Icons.Outlined.Collections),
-    YNavItem("Browse", Icons.Outlined.Explore),
-    YNavItem("History", Icons.Outlined.History),
-    YNavItem("More", Icons.Outlined.Tune),
-)

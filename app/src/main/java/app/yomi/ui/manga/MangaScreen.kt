@@ -37,10 +37,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
+import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.data.resumeChapter
@@ -54,6 +57,7 @@ import app.yomi.design.YRule
 import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.design.YTopBar
+import app.yomi.ui.common.sourceBadge
 import kotlinx.coroutines.launch
 
 /**
@@ -96,7 +100,7 @@ fun MangaScreen(
                     leading = {
                         YIconButton(
                             icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                            label = "Back",
+                            label = stringResource(R.string.manga_back),
                             onClick = onBack,
                         )
                     },
@@ -127,11 +131,7 @@ fun MangaScreen(
                             Spacer(Modifier.width(YSpace.lg))
                             Column(modifier = Modifier.weight(1f)) {
                                 YBadge(
-                                    text = if (manga?.sourceId == "guide") {
-                                        "BUILT-IN GUIDE"
-                                    } else {
-                                        "LOCAL SHELF"
-                                    },
+                                    text = sourceBadge(manga?.sourceId.orEmpty()),
                                     accent = true,
                                 )
                                 Spacer(Modifier.height(YSpace.sm))
@@ -161,7 +161,13 @@ fun MangaScreen(
                             Spacer(Modifier.height(YSpace.sm))
                         }
                         YActionButton(
-                            label = if (inLibrary) "Remove from library" else "Add to library",
+                            label = stringResource(
+                                if (inLibrary) {
+                                    R.string.manga_remove_library
+                                } else {
+                                    R.string.manga_add_library
+                                },
+                            ),
                             onClick = {
                                 val next = !inLibrary
                                 inLibrary = next
@@ -203,13 +209,17 @@ fun MangaScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Chapters",
+                        text = stringResource(R.string.manga_chapters),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "${chapters.count { it.read }} / ${chapters.size} read",
+                        text = stringResource(
+                            R.string.manga_read_summary,
+                            chapters.count { it.read },
+                            chapters.size,
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -219,8 +229,7 @@ fun MangaScreen(
             if (chapters.isEmpty()) {
                 item {
                     Text(
-                        text = "No chapters found in this folder. Add an archive or a " +
-                            "sub-folder of images, then scan again from Library.",
+                        text = stringResource(R.string.manga_no_chapters_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = YSpace.gutter),
@@ -270,16 +279,22 @@ private fun ChapterRow(
                     )
                     if (current) {
                         Spacer(Modifier.width(YSpace.sm))
-                        YBadge(text = "RESUME", accent = true)
+                        YBadge(text = stringResource(R.string.badge_resume), accent = true)
                     }
                 }
                 val progress = when {
                     chapter.read -> null
-                    chapter.totalPages > 0 && chapter.lastPageRead > 0 ->
-                        "Page ${(chapter.lastPageRead + 1).coerceAtMost(chapter.totalPages)} " +
-                            "of ${chapter.totalPages}"
+                    chapter.totalPages > 0 && chapter.lastPageRead > 0 -> stringResource(
+                        R.string.manga_chapter_progress,
+                        (chapter.lastPageRead + 1).coerceAtMost(chapter.totalPages),
+                        chapter.totalPages,
+                    )
 
-                    chapter.lastPageRead > 0 -> "Resume at page ${chapter.lastPageRead + 1}"
+                    chapter.lastPageRead > 0 -> stringResource(
+                        R.string.manga_resume_page,
+                        chapter.lastPageRead + 1,
+                    )
+
                     else -> null
                 }
                 if (progress != null) {
@@ -297,7 +312,7 @@ private fun ChapterRow(
             if (chapter.read) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Read",
+                    contentDescription = stringResource(R.string.manga_read_desc),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
@@ -314,14 +329,21 @@ private fun ChapterRow(
     }
 }
 
-private fun resumeLabel(chapter: ChapterEntity): String = when {
-    chapter.read -> "Read again"
-    chapter.lastPageRead > 0 -> "Continue reading"
-    else -> "Start reading"
-}
+@Composable
+private fun resumeLabel(chapter: ChapterEntity): String = stringResource(
+    when {
+        chapter.read -> R.string.manga_resume_read_again
+        chapter.lastPageRead > 0 -> R.string.manga_resume_continue
+        else -> R.string.manga_resume_start
+    },
+)
 
-private fun chapterSummary(chapters: List<ChapterEntity>): String = when {
-    chapters.isEmpty() -> "No chapters"
-    chapters.size == 1 -> "1 chapter · ${if (chapters.first().read) "read" else "unread"}"
-    else -> "${chapters.size} chapters · ${chapters.count { !it.read }} unread"
+@Composable
+private fun chapterSummary(chapters: List<ChapterEntity>): String {
+    if (chapters.isEmpty()) return stringResource(R.string.manga_no_chapters)
+    val total = pluralStringResource(R.plurals.chapter_count, chapters.size, chapters.size)
+    val unread = chapters.count { !it.read }
+    if (unread == 0) return total
+    val unreadLabel = pluralStringResource(R.plurals.manga_unread_count, unread, unread)
+    return stringResource(R.string.manga_chapters_summary, total, unreadLabel)
 }

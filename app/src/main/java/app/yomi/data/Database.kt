@@ -73,11 +73,36 @@ data class ContinueEntry(
     val chapterRead: Boolean,
 )
 
+/** A library title plus the two counts a shelf card needs to show progress. */
+data class LibraryEntry(
+    @Embedded val manga: MangaEntity,
+    val totalChapters: Int,
+    val readChapters: Int,
+) {
+    /** 0..1, and safely 0 for a title with no chapters. */
+    val progress: Float
+        get() = if (totalChapters <= 0) {
+            0f
+        } else {
+            (readChapters.toFloat() / totalChapters).coerceIn(0f, 1f)
+        }
+}
+
 @Dao
 interface YomiDao {
 
     @Query("SELECT * FROM manga WHERE inLibrary = 1 ORDER BY title COLLATE NOCASE ASC")
     fun observeLibrary(): Flow<List<MangaEntity>>
+
+    @Query(
+        "SELECT m.*, COUNT(c.url) AS totalChapters, " +
+            "COALESCE(SUM(CASE WHEN c.read = 1 THEN 1 ELSE 0 END), 0) AS readChapters " +
+            "FROM manga m LEFT JOIN chapter c ON c.mangaId = m.id " +
+            "WHERE m.inLibrary = 1 " +
+            "GROUP BY m.id " +
+            "ORDER BY m.title COLLATE NOCASE ASC",
+    )
+    fun observeLibraryEntries(): Flow<List<LibraryEntry>>
 
     @Query("SELECT * FROM manga WHERE id = :id")
     suspend fun manga(id: Long): MangaEntity?

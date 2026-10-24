@@ -88,4 +88,31 @@ class LibrarySortTest {
         assertEquals(listOf(2L), searchLibrary(decorated, "  writer  ").map { it.id })
         assertEquals(emptyList<Long>(), searchLibrary(decorated, "nobody").map { it.id })
     }
+
+    @Test
+    fun `shelf rows keep the same order and search rules`() {
+        val rows = shelf.map { LibraryEntry(it, totalChapters = 12, readChapters = 3) }
+
+        assertEquals(
+            listOf("Alpha", "beta", "gamma"),
+            sortLibraryEntries(rows, LibrarySort.Title).map { it.manga.title },
+        )
+        assertEquals(
+            listOf(1L, 3L, 2L),
+            sortLibraryEntries(rows, LibrarySort.RecentlyRead).map { it.manga.id },
+        )
+        assertEquals(
+            listOf(1L),
+            searchLibraryEntries(rows, "bet").map { it.manga.id },
+        )
+    }
+
+    @Test
+    fun `shelf progress is a safe fraction`() {
+        val row = LibraryEntry(manga(id = 1, title = "Alpha"), totalChapters = 8, readChapters = 2)
+
+        assertEquals(0.25f, row.progress, 0.0001f)
+        assertEquals(0f, row.copy(totalChapters = 0, readChapters = 4).progress, 0.0001f)
+        assertEquals(1f, row.copy(readChapters = 99).progress, 0.0001f)
+    }
 }

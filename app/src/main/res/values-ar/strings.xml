@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yomi</string>
+    <string name="app_tagline">رفّك، على وتيرتك.</string>
+
+    <!-- Navigation -->
+    <string name="tab_library">المكتبة</string>
+    <string name="tab_browse">تصفّح</string>
+    <string name="tab_history">السجل</string>
+    <string name="tab_more">المزيد</string>
+
+    <!-- Shared actions and labels -->
+    <string name="action_back">رجوع</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_selected">محدد</string>
+    <string name="action_read">مقروء</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_reload">إعادة التحميل</string>
+    <string name="action_clear_search">مسح البحث</string>
+    <string name="action_open">فتح</string>
+    <string name="error_unknown">خطأ غير معروف</string>
+    <string name="source_local">الرفّ المحلي</string>
+    <string name="source_guide">دليل يامي</string>
+    <string name="source_installed">على هذا الجهاز</string>
+    <string name="badge_local">على الجهاز</string>
+    <string name="badge_guide">دليل مدمج</string>
+    <string name="badge_resume">متابعة</string>
+    <string name="badge_guide_pages">مدمج · 12 صفحة</string>
+
+    <!-- Library -->
+    <string name="library_title">المكتبة</string>
+    <string name="library_search_open">ابحث في المكتبة</string>
+    <string name="library_search_close">إغلاق البحث</string>
+    <string name="library_sort">ترتيب المكتبة</string>
+    <string name="library_actions">إجراءات المكتبة</string>
+    <string name="library_search_hint">ابحث بالعنوان أو المؤلف</string>
+    <string name="library_choose_folder">اختيار مجلد الرفّ</string>
+    <string name="library_scan">مسح الرفّ</string>
+    <string name="library_scanning">جارٍ المسح…</string>
+    <string name="library_continue_reading">متابعة القراءة</string>
+    <string name="library_continue_supporting">تابع من حيث توقفت تمامًا</string>
+    <string name="library_your_shelf">رفّك</string>
+    <string name="library_search_results">نتائج البحث</string>
+    <string name="library_subtitle_scanning">جارٍ مسح الرفّ…</string>
+    <string name="library_subtitle_loading">جارٍ فتح الرفّ…</string>
+    <string name="library_subtitle_none">لا عناوين بعد</string>
+    <string name="library_visible_of">%1$d من %2$d عنوانًا</string>
+    <string name="library_sort_title">العنوان</string>
+    <string name="library_sort_recent_read">حديث القراءة</string>
+    <string name="library_sort_recent_added">حديث الإضافة</string>
+    <string name="library_view_grid">عرض شبكي</string>
+    <string name="library_view_list">عرض قائمة</string>
+    <string name="library_switch_to_grid">عرض كشبكة</string>
+    <string name="library_switch_to_list">عرض كقائمة</string>
+    <string name="library_view_grid_short">شبكة</string>
+    <string name="library_view_list_short">قائمة</string>
+    <string name="library_empty_title">الرفّ الفارغ بداية، لا نهاية.</string>
+    <string name="library_empty_body">اختر المجلد الذي يحوي مانجاك — مجلد لكل عنوان، وداخله صور أو ملف .cbz — أو اقرأ الدليل الموجود أصلًا. لا شيء يغادر جهازك.</string>
+    <string name="library_choose_my_folder">اختيار مجلد المانجا</string>
+    <string name="library_restore_backup">استعادة نسخة احتياطية</string>
+    <string name="library_browse_sources">تصفّح المصادر</string>
+    <string name="library_open_guide">فتح الدليل المدمج</string>
+    <string name="library_no_matches_title">لا نتائج مطابقة</string>
+    <string name="library_no_matches_body">لا يوجد عنوان أو مؤلف يطابق «%1$s».</string>
+    <string name="library_finished_read_again">انتهى · اقرأه مجددًا</string>
+    <string name="library_continue">متابعة</string>
+    <string name="library_import_none">لم يُعثر على عناوين في ذلك المجلد.</string>
+    <string name="library_import_summary">%1$s · %2$s</string>
+    <string name="library_import_summary_failed">%1$s · %2$s · %3$s</string>
+    <string name="library_progress">قرأت %1$d من %2$d</string>
+    <string name="library_scan_failed">تعذّر مسح الرفّ: %1$s</string>
+    <string name="library_folder_failed">لا يمكن الاحتفاظ بهذا المجلد بعد إعادة التشغيل؛ اختر مجلدًا آخر.</string>
+    <string name="library_guide_failed">تعذّر فتح الدليل: %1$s</string>
+    <string name="library_restore_failed">فشلت الاستعادة: %1$s</string>
+    <string name="library_restore_saved">تمت الاستعادة: %1$s · %2$s.</string>
+    <string name="library_restore_title_detail">تمت استعادة %1$d (%2$d جديد، %3$d محدّث)</string>
+    <string name="library_sort_menu_title">الترتيب</string>
+
+    <plurals name="title_count">
+        <item quantity="zero">لا عناوين</item>
+        <item quantity="one">عنوان واحد</item>
+        <item quantity="two">عنوانان</item>
+        <item quantity="few">%d عناوين</item>
+        <item quantity="many">%d عنوانًا</item>
+        <item quantity="other">%d عنوان</item>
+    </plurals>
+    <plurals name="matching_count">
+        <item quantity="zero">لا عناوين مطابقة</item>
+        <item quantity="one">عنوان واحد مطابق</item>
+        <item quantity="two">عنوانان مطابقان</item>
+        <item quantity="few">%d عناوين مطابقة</item>
+        <item quantity="many">%d عنوانًا مطابقًا</item>
+        <item quantity="other">%d عنوان مطابق</item>
+    </plurals>
+    <plurals name="chapter_count">
+        <item quantity="zero">لا فصول</item>
+        <item quantity="one">فصل واحد</item>
+        <item quantity="two">فصلان</item>
+        <item quantity="few">%d فصول</item>
+        <item quantity="many">%d فصلًا</item>
+        <item quantity="other">%d فصل</item>
+    </plurals>
+    <plurals name="failure_count">
+        <item quantity="zero">لا إخفاقات</item>
+        <item quantity="one">إخفاق واحد</item>
+        <item quantity="two">إخفاقان</item>
+        <item quantity="few">%d إخفاقات</item>
+        <item quantity="many">%d إخفاقًا</item>
+        <item quantity="other">%d إخفاق</item>
+    </plurals>
+
+    <!-- Browse -->
+    <string name="browse_title">تصفّح</string>
+    <string name="browse_subtitle_loading">جارٍ قراءة الرفّ…</string>
+    <string name="browse_subtitle_guide_and_local">دليل، ورفّك المحلي</string>
+    <string name="browse_reload_shelf">إعادة تحميل الرفّ</string>
+    <string name="browse_guide_badge">مدمج · 12 صفحة</string>
+    <string name="browse_guide_title">دليل يامي</string>
+    <string name="browse_guide_subtitle">قصة قصيرة أصلية عن المجلدات والتقدم والقارئ. لا تحتاج ملفات ولا اتصالًا.</string>
+    <string name="browse_read_guide">اقرأ الدليل</string>
+    <string name="browse_preparing">جارٍ التحضير…</string>
+    <string name="browse_on_device">على هذا الجهاز</string>
+    <string name="browse_on_device_supporting">مجلد لكل عنوان، يُقرأ من موضعه</string>
+    <string name="browse_unreadable">تعذّرت قراءة الرفّ</string>
+    <string name="browse_no_files">لا ملفات على الرفّ المحلي بعد</string>
+    <string name="browse_no_files_body">اختر مجلد مانجا من المكتبة، أو أضف ملفات في:\n%1$s</string>
+    <string name="browse_load_failed">تعذّر سرد الرفّ: %1$s</string>
+    <string name="browse_open_failed">تعذّر فتح «%1$s».</string>
+    <string name="browse_opening">جارٍ الفتح…</string>
+    <string name="browse_in_library">في المكتبة</string>
+    <string name="browse_on_shelf">على الرفّ</string>
+    <string name="browse_sources">المصادر</string>
+    <string name="browse_sources_supporting">ما يمكنه توفير الفصول</string>
+    <string name="browse_remote_disabled">الإضافات البعيدة غير مفعّلة في هذه النسخة. المتجر الموقّع والتحقق من التوقيع وسياسة المحتوى هي البوابة — لا واجهة تبدو مكتملة.</string>
+    <string name="browse_guide_failed">تعذّر فتح الدليل: %1$s</string>
+
+    <plurals name="device_title_count">
+        <item quantity="zero">لا عناوين على الجهاز</item>
+        <item quantity="one">عنوان واحد على الجهاز</item>
+        <item quantity="two">عنوانان على الجهاز</item>
+        <item quantity="few">%d عناوين على الجهاز</item>
+        <item quantity="many">%d عنوانًا على الجهاز</item>
+        <item quantity="other">%d عنوان على الجهاز</item>
+    </plurals>
+
+    <!-- History -->
+    <string name="history_title">السجل</string>
+    <string name="history_subtitle_loading">جارٍ فتح السجل…</string>
+    <string name="history_subtitle_none">لم يُقرأ شيء بعد</string>
+    <string name="history_empty_title">لا سجل قراءة بعد</string>
+    <string name="history_empty_body">افتح فصلًا وسيتذكر هذا السجل موضع توقفك — حتى للعناوين غير الموجودة في المكتبة.</string>
+    <string name="history_finished">انتهى · افتح العنوان</string>
+    <string name="history_in_progress">قيد القراءة</string>
+    <string name="history_not_read">لم يُقرأ بعد</string>
+    <string name="history_last_read">آخر قراءة %1$s</string>
+    <string name="history_page">الصفحة %1$d من %2$d</string>
+
+    <!-- Manga details -->
+    <string name="manga_back">رجوع</string>
+    <string name="manga_badge_guide">دليل مدمج</string>
+    <string name="manga_badge_local">الرفّ المحلي</string>
+    <string name="manga_chapters">الفصول</string>
+    <string name="manga_read_summary">%1$d / %2$d مقروء</string>
+    <string name="manga_no_chapters">لا فصول</string>
+    <string name="manga_no_chapters_body">لم يُعثر على فصول في هذا المجلد. أضف أرشيفًا أو مجلدًا فرعيًا للصور، ثم امسح الرفّ من المكتبة مجددًا.</string>
+    <string name="manga_add_library">أضف إلى المكتبة</string>
+    <string name="manga_remove_library">إزالة من المكتبة</string>
+    <string name="manga_resume_read_again">اقرأه مجددًا</string>
+    <string name="manga_resume_continue">متابعة القراءة</string>
+    <string name="manga_resume_start">ابدأ القراءة</string>
+    <string name="manga_chapter_progress">الصفحة %1$d من %2$d</string>
+    <string name="manga_resume_page">تابع من الصفحة %1$d</string>
+    <string name="manga_read_desc">مقروء</string>
+    <string name="manga_chapters_summary">%1$s · %2$s</string>
+    <string name="manga_no_chapters_summary">لا فصول</string>
+
+    <plurals name="manga_unread_count">
+        <item quantity="zero">لا فصول غير مقروءة</item>
+        <item quantity="one">فصل واحد غير مقروء</item>
+        <item quantity="two">فصلان غير مقروءين</item>
+        <item quantity="few">%d فصول غير مقروءة</item>
+        <item quantity="many">%d فصلًا غير مقروء</item>
+        <item quantity="other">%d فصل غير مقروء</item>
+    </plurals>
+
+    <!-- Reader -->
+    <string name="reader_title_gone">هذا العنوان لم يعد في المكتبة.</string>
+    <string name="reader_chapter_gone">هذا الفصل لم يعد متاحًا.</string>
+    <string name="reader_source_missing">المصدر «%1$s» غير مثبّت.</string>
+    <string name="reader_open_failed">تعذّر فتح هذا الفصل: %1$s</string>
+    <string name="reader_cannot_open">تعذّر فتح هذا الفصل</string>
+    <string name="reader_back_to_chapters">رجوع إلى الفصول</string>
+    <string name="reader_no_pages">لا صفحات</string>
+    <string name="reader_no_pages_body">لم يجد المصدر صورًا قابلة للقراءة في هذا الفصل.</string>
+    <string name="reader_next_chapter_named">التالي — %1$s</string>
+    <string name="reader_vertical_reading">قراءة رأسية</string>
+    <string name="reader_horizontal_reading">قراءة أفقية</string>
+    <string name="reader_chapters">الفصول</string>
+    <string name="reader_display_settings">إعدادات العرض</string>
+    <string name="reader_next_chapter">الفصل التالي</string>
+    <string name="reader_page_counter">\u200E%1$d / %2$d\u200E</string>
+    <string name="reader_hint_horizontal">انقر الجانبين لتقليب الصفحة · الوسط يخفي الأدوات</string>
+    <string name="reader_hint_vertical">انقر الوسط لإخفاء الأدوات</string>
+    <string name="reader_page_unavailable">الصفحة غير متاحة</string>
+    <string name="reader_page_moved">قد يكون الملف قد انتقل. أعد مسح الرفّ.</string>
+    <string name="reader_preparing_pages">جارٍ تحضير الصفحات</string>
+    <string name="reader_page_description">الصفحة %1$d</string>
+    <string name="reader_now_reading">قيد القراءة الآن</string>
+    <string name="reader_resume_page">تابع من الصفحة %1$d</string>
+    <string name="reader_display">العرض</string>
+    <string name="reader_applies_every_chapter">يُطبّق على كل فصل على هذا الجهاز.</string>
+    <string name="reader_reading_direction">اتجاه القراءة</string>
+    <string name="reader_vertical">رأسي</string>
+    <string name="reader_vertical_support">ويبتون: تمرير طويل واحد</string>
+    <string name="reader_ltr">من اليسار إلى اليمين</string>
+    <string name="reader_ltr_support">الصفحات تُقلب من اليسار إلى اليمين</string>
+    <string name="reader_rtl">من اليمين إلى اليسار</string>
+    <string name="reader_rtl_support">مانجا: الصفحات تُقلب من اليمين إلى اليسار</string>
+    <string name="reader_two_pages">صفحتان</string>
+    <string name="reader_two_pages_support">جنبًا إلى جنب في الوضع الأفقي</string>
+    <string name="reader_page_gap">المسافة بين الصفحات</string>
+    <string name="reader_page_gap_value">%1$d dp</string>
+    <string name="reader_between_vertical_pages">بين الصفحات الرأسية</string>
+    <string name="reader_background">الخلفية</string>
+    <string name="reader_black">أسود</string>
+    <string name="reader_ink">حِبر</string>
+    <string name="reader_paper">ورق</string>
+    <string name="reader_selected">محدد</string>
+
+    <plurals name="reader_chapter_count">
+        <item quantity="zero">لا فصول في هذا العنوان</item>
+        <item quantity="one">فصل واحد في هذا العنوان</item>
+        <item quantity="two">فصلان في هذا العنوان</item>
+        <item quantity="few">%d فصول في هذا العنوان</item>
+        <item quantity="many">%d فصلًا في هذا العنوان</item>
+        <item quantity="other">%d فصل في هذا العنوان</item>
+    </plurals>
+
+    <!-- More -->
+    <string name="more_title">المزيد</string>
+    <string name="more_subtitle">المصادر والتخزين وحول التطبيق</string>
+    <string name="more_sources">المصادر</string>
+    <string name="more_sources_supporting">ما يمكنه توفير الفصول</string>
+    <string name="more_installed">على هذا الجهاز</string>
+    <string name="more_remote_note">الإضافات البعيدة غير موصولة في هذه النسخة. واجهة المصدر التي ستُنفّذها موجودة أصلًا، لذا إضافتها لن تغيّر أي شاشة.</string>
+    <string name="more_guide">الدليل</string>
+    <string name="more_guide_supporting">اختياري، ومتاح دائمًا</string>
+    <string name="more_guide_body">الدليل المدمج اثنتا عشرة صفحة أصلية، يُستورد عبر عقد المصدر نفسه الذي يستخدمه الرفّ الحقيقي. فتحه يجرّب القارئ وقائمة الفصول وحفظ التقدم على هذا الجهاز — بلا ملفات وبلا اتصال. ويمكن إزالته من الرفّ كأي عنوان آخر.</string>
+    <string name="more_open_guide">فتح الدليل الميداني</string>
+    <string name="more_preparing_guide">جارٍ تحضير الدليل…</string>
+    <string name="more_guide_failed">تعذّر تحضير الدليل: %1$s</string>
+    <string name="more_backup">النسخ الاحتياطي</string>
+    <string name="more_backup_supporting">انقل المكتبة والسجل والتقدم إلى جهاز آخر</string>
+    <string name="more_backup_body">النسخة الاحتياطية مستند JSON بإصدار. الاستعادة تدمجها مع هذا الجهاز: لا يُحذف شيء، وموضع القراءة الأحدث يفوز. قد لا تُحمّل الأغلفة التي تشير إلى ملفات جهاز آخر، لكن العناوين والتقدم يبقيان.</string>
+    <string name="backup_saved">حُفظت النسخة الاحتياطية: %1$s · %2$s.</string>
+    <string name="backup_export_failed">فشل التصدير: %1$s</string>
+    <string name="backup_restore_failed">فشلت الاستعادة: %1$s</string>
+    <string name="backup_restored">تمت الاستعادة: %1$s · %2$s.</string>
+    <string name="backup_restored_titles">تمت استعادة %1$d (%2$d جديد، %3$d محدّث)</string>
+    <string name="more_export_backup">تصدير نسخة احتياطية</string>
+    <string name="more_restore_backup">استعادة نسخة احتياطية</string>
+    <string name="more_working">جارٍ العمل…</string>
+    <string name="more_storage">التخزين</string>
+    <string name="more_storage_supporting">أين يحتفظ هذا الجهاز برفّك</string>
+    <string name="more_storage_private">خاص بالتطبيق. لا تُطلب صلاحية تخزين، ولا يغادر الملف جهازك إلا بنسخة تصدّرها أنت.</string>
+    <string name="more_storage_saf">يُقرأ من موضعه عبر منتقي النظام. تُخزَّن الأرشيفات مؤقتًا فقط أثناء القراءة؛ لا يُرفع شيء.</string>
+    <string name="more_choose_folder">اختيار مجلد</string>
+    <string name="more_choose_another_folder">اختيار مجلد آخر</string>
+    <string name="more_use_app_folder">استخدام مجلد التطبيق</string>
+    <string name="more_scan_after_change">بعد تغيير المجلد، امسح الرفّ من المكتبة.</string>
+    <string name="more_temp_files">الملفات المؤقتة</string>
+    <string name="more_temp_supporting">الأرشيفات المستخرجة وذاكرة الصور</string>
+    <string name="more_calculating">جارٍ الحساب…</string>
+    <string name="more_clear_body">مسح هذه الملفات لا يمسّ قاعدة البيانات أو تقدم القراءة أو المجلد الذي اخترته. تُعاد بناؤها عند الحاجة.</string>
+    <string name="more_clearing">جارٍ المسح…</string>
+    <string name="more_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="more_freed">حُرّر %1$s.</string>
+    <string name="more_nothing_to_clear">لا شيء لمسحه.</string>
+    <string name="more_reader">القارئ</string>
+    <string name="more_reader_body">ويبتون رأسي، وصفحات من اليسار إلى اليمين ومن اليمين إلى اليسار، وعرض صفحتين في الوضع الأفقي، وتقدم محفوظ لكل فصل. انقر الجانبين لتقليب الصفحة والوسط لإخفاء الأدوات. لا يُعلَّم الفصل مقروءًا إلا عند بلوغ آخر صفحة.</string>
+    <string name="more_about">حول التطبيق</string>
+    <string name="more_version">الإصدار %1$s (%2$d)</string>
+    <string name="more_license">Yomi برنامج مغلق المصدر. مكتباته تبقى تحت رخصها الخاصة؛ راجع NOTICE.md في مستودع المصدر.</string>
+</resources>

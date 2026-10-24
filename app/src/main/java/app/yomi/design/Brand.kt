@@ -27,9 +27,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.yomi.R
 import kotlinx.coroutines.delay
 
 /**
@@ -82,7 +84,7 @@ fun YMark(
     }
 }
 
-/** Mark plus wordmark, used by the welcome screen and the splash. */
+/** Mark plus wordmark, kept for the splash and any future branded surface. */
 @Composable
 fun YBrandLockup(modifier: Modifier = Modifier, showArabic: Boolean = true) {
     Column(
@@ -172,7 +174,7 @@ fun YomiSplash(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(YSpace.xs))
             Text(
-                text = "رفّك، على وتيرتك.",
+                text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color(0xFFA7ABB7).copy(alpha = lift.value),
             )

@@ -40,10 +40,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
+import app.yomi.R
 import app.yomi.data.ShelfImporter
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
@@ -57,6 +61,7 @@ import app.yomi.design.YTopBar
 import app.yomi.source.SManga
 import app.yomi.source.mangaId
 import app.yomi.ui.common.openGuide
+import app.yomi.ui.common.sourceLabel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,6 +80,7 @@ fun BrowseScreen(
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val importer = remember { ShelfImporter(Graph.local(), Graph.library) }
 
     var titles by remember { mutableStateOf<List<SManga>?>(null) }
@@ -86,7 +92,10 @@ fun BrowseScreen(
         failure = null
         titles = runCatching { withContext(Dispatchers.IO) { Graph.local().popular() } }
             .getOrElse {
-                failure = it.message ?: "The shelf could not be listed."
+                failure = context.getString(
+                    R.string.browse_load_failed,
+                    it.message ?: context.getString(R.string.error_unknown),
+                )
                 emptyList()
             }
     }
@@ -100,7 +109,12 @@ fun BrowseScreen(
             failure = null
             runCatching { openGuide() }
                 .onSuccess { onOpenGuide(it.mangaId, it.chapterUrl) }
-                .onFailure { failure = it.message ?: "The guide could not be opened." }
+                .onFailure {
+                    failure = context.getString(
+                        R.string.browse_guide_failed,
+                        it.message ?: context.getString(R.string.error_unknown),
+                    )
+                }
             guideBusy = false
         }
     }
@@ -114,17 +128,20 @@ fun BrowseScreen(
     ) {
         item {
             YTopBar(
-                title = "Browse",
+                title = stringResource(R.string.browse_title),
                 subtitle = when {
-                    titles == null -> "Reading the shelf…"
-                    titles.orEmpty().isEmpty() -> "A guide, and your local shelf"
-                    titles.orEmpty().size == 1 -> "1 title on the device"
-                    else -> "${titles.orEmpty().size} titles on the device"
+                    titles == null -> stringResource(R.string.browse_subtitle_loading)
+                    titles.orEmpty().isEmpty() -> stringResource(R.string.browse_subtitle_guide_and_local)
+                    else -> pluralStringResource(
+                        R.plurals.device_title_count,
+                        titles.orEmpty().size,
+                        titles.orEmpty().size,
+                    )
                 },
                 actions = {
                     YIconButton(
                         icon = Icons.Rounded.Refresh,
-                        label = "Reload the shelf",
+                        label = stringResource(R.string.browse_reload_shelf),
                         onClick = { scope.launch { load() } },
                     )
                 },
@@ -137,8 +154,8 @@ fun BrowseScreen(
 
         item {
             SectionTitle(
-                title = "On this device",
-                supporting = "A folder per title, read where it lives",
+                title = stringResource(R.string.browse_on_device),
+                supporting = stringResource(R.string.browse_on_device_supporting),
             )
         }
 
@@ -154,21 +171,20 @@ fun BrowseScreen(
 
             failure != null -> item {
                 YEmptyState(
-                    title = "The shelf is unreadable",
+                    title = stringResource(R.string.browse_unreadable),
                     body = failure.orEmpty(),
                     modifier = Modifier.padding(horizontal = YSpace.gutter),
-                    actionLabel = "Try again",
+                    actionLabel = stringResource(R.string.action_retry),
                     onAction = { scope.launch { load() } },
                 )
             }
 
             titles.orEmpty().isEmpty() -> item {
                 YEmptyState(
-                    title = "No files on the local shelf yet",
-                    body = "Choose a manga folder from Library, or add files at:\n" +
-                        Graph.local().shelfPath(),
+                    title = stringResource(R.string.browse_no_files),
+                    body = stringResource(R.string.browse_no_files_body, Graph.local().shelfPath()),
                     modifier = Modifier.padding(horizontal = YSpace.gutter),
-                    actionLabel = "Reload",
+                    actionLabel = stringResource(R.string.action_reload),
                     onAction = { scope.launch { load() } },
                 )
             }
@@ -190,7 +206,12 @@ fun BrowseScreen(
                                 }
                                 opening = null
                                 result.getOrNull()?.let { (id, _) -> onOpen(id) }
-                                    ?: run { failure = "Could not open \"${manga.title}\"." }
+                                    ?: run {
+                                        failure = context.getString(
+                                            R.string.browse_open_failed,
+                                            manga.title,
+                                        )
+                                    }
                             }
                         }
                     },
@@ -200,8 +221,8 @@ fun BrowseScreen(
 
         item {
             SectionTitle(
-                title = "Sources",
-                supporting = "What is allowed to provide chapters",
+                title = stringResource(R.string.browse_sources),
+                supporting = stringResource(R.string.browse_sources_supporting),
             )
             SourceCard()
         }
@@ -227,10 +248,10 @@ private fun GuideHero(busy: Boolean, onStart: () -> Unit) {
             ),
     ) {
         Column(modifier = Modifier.padding(YSpace.xl)) {
-            YBadge(text = "BUILT IN · 12 PAGES", accent = true)
+            YBadge(text = stringResource(R.string.browse_guide_badge), accent = true)
             Spacer(Modifier.height(YSpace.md))
             Text(
-                text = "دليل يامي",
+                text = stringResource(R.string.browse_guide_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFF4F5F7),
@@ -239,21 +260,22 @@ private fun GuideHero(busy: Boolean, onStart: () -> Unit) {
                 YMark(modifier = Modifier.size(30.dp))
                 Spacer(Modifier.width(YSpace.sm))
                 Text(
-                    text = "Yomi field guide",
+                    text = stringResource(R.string.source_guide),
                     style = MaterialTheme.typography.titleSmall,
                     color = Color(0xFFFFD9C7),
                 )
             }
             Spacer(Modifier.height(YSpace.sm))
             Text(
-                text = "A short, original comic about folders, progress and the reader. " +
-                    "It needs no files and no connection.",
+                text = stringResource(R.string.browse_guide_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFFD6C4BD),
             )
             Spacer(Modifier.height(YSpace.lg))
             YActionButton(
-                label = if (busy) "Preparing…" else "Read the guide",
+                label = stringResource(
+                    if (busy) R.string.browse_preparing else R.string.browse_read_guide,
+                ),
                 onClick = onStart,
                 icon = Icons.Rounded.AutoStories,
                 style = YActionStyle.Primary,
@@ -294,20 +316,22 @@ private fun SourceCard() {
                 }
                 Spacer(Modifier.width(YSpace.md))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(source.name, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = source.id,
+                        text = sourceLabel(source.id, source.name),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = stringResource(R.string.more_installed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                YBadge(text = "READY", accent = true)
+                YBadge(text = stringResource(R.string.badge_local), accent = true)
             }
         }
         Spacer(Modifier.height(YSpace.sm))
         Text(
-            text = "Remote extensions are not enabled in this build. The signed store, " +
-                "signature check and content policy are the gate — not UI that looks finished.",
+            text = stringResource(R.string.browse_remote_disabled),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -377,9 +401,9 @@ private fun ShelfRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = when {
-                    busy -> "Opening…"
-                    inLibrary -> "In library"
-                    else -> "On the shelf"
+                    busy -> stringResource(R.string.browse_opening)
+                    inLibrary -> stringResource(R.string.browse_in_library)
+                    else -> stringResource(R.string.browse_on_shelf)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (inLibrary) {

@@ -1,10 +1,10 @@
 package app.yomi.data
 
-/** How the library grid is ordered. Labels are user-facing, not enum names. */
-enum class LibrarySort(val label: String) {
-    Title("Title"),
-    RecentlyRead("Recently read"),
-    RecentlyAdded("Recently added"),
+/** How the library is ordered. Visible labels live in string resources, not here. */
+enum class LibrarySort {
+    Title,
+    RecentlyRead,
+    RecentlyAdded,
 }
 
 /**
@@ -24,8 +24,24 @@ fun sortLibrary(items: List<MangaEntity>, sort: LibrarySort): List<MangaEntity> 
         )
     }
 
+/** The same ordering for shelf rows that also carry chapter counts. */
+fun sortLibraryEntries(items: List<LibraryEntry>, sort: LibrarySort): List<LibraryEntry> =
+    when (sort) {
+        LibrarySort.Title -> items.sortedWith(ENTRY_TITLE_ORDER)
+        LibrarySort.RecentlyRead -> items.sortedWith(
+            compareByDescending<LibraryEntry> { it.manga.lastReadAt }.then(ENTRY_TITLE_ORDER),
+        )
+
+        LibrarySort.RecentlyAdded -> items.sortedWith(
+            compareByDescending<LibraryEntry> { it.manga.addedAt }.then(ENTRY_TITLE_ORDER),
+        )
+    }
+
 private val TITLE_ORDER: Comparator<MangaEntity> =
     compareBy(String.CASE_INSENSITIVE_ORDER) { manga -> manga.title }
+
+private val ENTRY_TITLE_ORDER: Comparator<LibraryEntry> =
+    compareBy(String.CASE_INSENSITIVE_ORDER) { entry -> entry.manga.title }
 
 /**
  * Narrows the visible shelf without touching the database.
@@ -40,5 +56,15 @@ fun searchLibrary(items: List<MangaEntity>, query: String): List<MangaEntity> {
     return items.filter { manga ->
         manga.title.contains(needle, ignoreCase = true) ||
             manga.author?.contains(needle, ignoreCase = true) == true
+    }
+}
+
+/** The shelf-row equivalent of [searchLibrary]. */
+fun searchLibraryEntries(items: List<LibraryEntry>, query: String): List<LibraryEntry> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return items
+    return items.filter { entry ->
+        entry.manga.title.contains(needle, ignoreCase = true) ||
+            entry.manga.author?.contains(needle, ignoreCase = true) == true
     }
 }

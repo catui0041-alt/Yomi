@@ -17,6 +17,8 @@ class LibraryRepository(
 
     fun observeLibrary(): Flow<List<MangaEntity>> = dao.observeLibrary()
 
+    fun observeLibraryEntries(): Flow<List<LibraryEntry>> = dao.observeLibraryEntries()
+
     fun observeRecent(): Flow<List<MangaEntity>> = dao.observeRecent()
 
     fun observeHistory(): Flow<List<MangaEntity>> = dao.observeHistory()

@@ -1,23 +1,256 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Yomi</string>
+    <string name="app_tagline">Your shelf, at your pace.</string>
 
+    <!-- Navigation -->
     <string name="tab_library">Library</string>
     <string name="tab_browse">Browse</string>
+    <string name="tab_history">History</string>
     <string name="tab_more">More</string>
 
+    <!-- Shared actions and labels -->
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_selected">Selected</string>
+    <string name="action_read">Read</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="action_open">Open</string>
+    <string name="error_unknown">unknown error</string>
+    <string name="source_local">Local shelf</string>
+    <string name="source_guide">Yomi field guide</string>
+    <string name="source_installed">On this device</string>
+    <string name="badge_local">ON DEVICE</string>
+    <string name="badge_guide">BUILT-IN GUIDE</string>
+    <string name="badge_resume">RESUME</string>
+    <string name="badge_guide_pages">BUILT IN · 12 PAGES</string>
+
+    <!-- Library -->
     <string name="library_title">Library</string>
-    <string name="library_empty_title">Nothing here yet</string>
-    <string name="library_empty_body">Add a folder of manga to the local shelf, or install a source.</string>
-    <string name="library_empty_action">Open local shelf</string>
+    <string name="library_search_open">Search library</string>
+    <string name="library_search_close">Close search</string>
+    <string name="library_sort">Sort library</string>
+    <string name="library_actions">Library actions</string>
+    <string name="library_search_hint">Search title or author</string>
+    <string name="library_choose_folder">Choose shelf folder</string>
+    <string name="library_scan">Scan the shelf</string>
+    <string name="library_scanning">Scanning…</string>
+    <string name="library_continue_reading">Continue reading</string>
+    <string name="library_continue_supporting">Pick up exactly where you stopped</string>
+    <string name="library_your_shelf">Your shelf</string>
+    <string name="library_search_results">Search results</string>
+    <string name="library_subtitle_scanning">Scanning the shelf…</string>
+    <string name="library_subtitle_loading">Opening the shelf…</string>
+    <string name="library_subtitle_none">No titles yet</string>
+    <string name="library_visible_of">%1$d of %2$d titles</string>
+    <string name="library_sort_title">Title</string>
+    <string name="library_sort_recent_read">Recently read</string>
+    <string name="library_sort_recent_added">Recently added</string>
+    <string name="library_view_grid">Grid view</string>
+    <string name="library_view_list">List view</string>
+    <string name="library_switch_to_grid">Show as grid</string>
+    <string name="library_switch_to_list">Show as list</string>
+    <string name="library_view_grid_short">Grid</string>
+    <string name="library_view_list_short">List</string>
+    <string name="library_empty_title">An empty shelf is a starting point.</string>
+    <string name="library_empty_body">Choose the folder that holds your manga — one folder per title, images or .cbz inside — or read the guide that is already here. Nothing leaves this device.</string>
+    <string name="library_choose_my_folder">Choose my manga folder</string>
+    <string name="library_restore_backup">Restore backup</string>
+    <string name="library_browse_sources">Browse sources</string>
+    <string name="library_open_guide">Open the built-in guide</string>
+    <string name="library_no_matches_title">No matches</string>
+    <string name="library_no_matches_body">No title or author matches “%1$s”.</string>
+    <string name="library_finished_read_again">Finished · read again</string>
+    <string name="library_continue">Continue</string>
+    <string name="library_import_none">No titles found in that folder.</string>
+    <string name="library_import_summary">%1$s · %2$s</string>
+    <string name="library_import_summary_failed">%1$s · %2$s · %3$s</string>
+    <string name="library_progress">%1$d of %2$d read</string>
+    <string name="library_scan_failed">The shelf could not be scanned: %1$s</string>
+    <string name="library_folder_failed">That folder cannot be kept across restarts; choose another.</string>
+    <string name="library_guide_failed">The guide could not be opened: %1$s</string>
+    <string name="library_restore_failed">Restore failed: %1$s</string>
+    <string name="library_restore_saved">Restored %1$s · %2$s.</string>
+    <string name="library_restore_title_detail">%1$d restored (%2$d new, %3$d updated)</string>
+    <string name="library_sort_menu_title">Sort</string>
 
+    <plurals name="title_count">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
+    <plurals name="matching_count">
+        <item quantity="one">1 matching title</item>
+        <item quantity="other">%d matching titles</item>
+    </plurals>
+    <plurals name="chapter_count">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
+    <plurals name="failure_count">
+        <item quantity="one">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
+
+    <!-- Browse -->
     <string name="browse_title">Browse</string>
+    <string name="browse_subtitle_loading">Reading the shelf…</string>
+    <string name="browse_subtitle_guide_and_local">A guide, and your local shelf</string>
+    <string name="browse_reload_shelf">Reload the shelf</string>
+    <string name="browse_guide_badge">BUILT IN · 12 PAGES</string>
+    <string name="browse_guide_title">Yomi field guide</string>
+    <string name="browse_guide_subtitle">A short, original comic about folders, progress and the reader. It needs no files and no connection.</string>
+    <string name="browse_read_guide">Read the guide</string>
+    <string name="browse_preparing">Preparing…</string>
+    <string name="browse_on_device">On this device</string>
+    <string name="browse_on_device_supporting">A folder per title, read where it lives</string>
+    <string name="browse_unreadable">The shelf is unreadable</string>
+    <string name="browse_no_files">No files on the local shelf yet</string>
+    <string name="browse_no_files_body">Choose a manga folder from Library, or add files at:\n%1$s</string>
+    <string name="browse_load_failed">The shelf could not be listed: %1$s</string>
+    <string name="browse_open_failed">Could not open “%1$s”.</string>
+    <string name="browse_opening">Opening…</string>
+    <string name="browse_in_library">In library</string>
+    <string name="browse_on_shelf">On the shelf</string>
     <string name="browse_sources">Sources</string>
-    <string name="browse_local_title">Local shelf</string>
-    <string name="browse_local_body">CBZ, ZIP and image folders from this device.</string>
+    <string name="browse_sources_supporting">What can provide chapters</string>
+    <string name="browse_remote_disabled">Remote extensions are not enabled in this build. The signed store, signature check and content policy are the gate — not UI that looks finished.</string>
+    <string name="browse_guide_failed">The guide could not be opened: %1$s</string>
 
+    <plurals name="device_title_count">
+        <item quantity="one">1 title on the device</item>
+        <item quantity="other">%d titles on the device</item>
+    </plurals>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_subtitle_loading">Opening the log…</string>
+    <string name="history_subtitle_none">Nothing read yet</string>
+    <string name="history_empty_title">No reading history yet</string>
+    <string name="history_empty_body">Open a chapter and this page remembers where you stopped — even for titles that are not in the library.</string>
+    <string name="history_finished">Finished · open the title</string>
+    <string name="history_in_progress">In progress</string>
+    <string name="history_not_read">Not read yet</string>
+    <string name="history_last_read">Last read %1$s</string>
+    <string name="history_page">Page %1$d of %2$d</string>
+
+    <!-- Manga details -->
+    <string name="manga_back">Back</string>
+    <string name="manga_badge_guide">BUILT-IN GUIDE</string>
+    <string name="manga_badge_local">LOCAL SHELF</string>
+    <string name="manga_chapters">Chapters</string>
+    <string name="manga_read_summary">%1$d / %2$d read</string>
+    <string name="manga_no_chapters">No chapters</string>
+    <string name="manga_no_chapters_body">No chapters found in this folder. Add an archive or a sub-folder of images, then scan again from Library.</string>
+    <string name="manga_add_library">Add to library</string>
+    <string name="manga_remove_library">Remove from library</string>
+    <string name="manga_resume_read_again">Read again</string>
+    <string name="manga_resume_continue">Continue reading</string>
+    <string name="manga_resume_start">Start reading</string>
+    <string name="manga_chapter_progress">Page %1$d of %2$d</string>
+    <string name="manga_resume_page">Resume at page %1$d</string>
+    <string name="manga_read_desc">Read</string>
+    <string name="manga_chapters_summary">%1$s · %2$s</string>
+    <string name="manga_no_chapters_summary">No chapters</string>
+
+    <plurals name="manga_unread_count">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+
+    <!-- Reader -->
+    <string name="reader_title_gone">This title is no longer in the library.</string>
+    <string name="reader_chapter_gone">This chapter is no longer available.</string>
+    <string name="reader_source_missing">The source “%1$s” is not installed.</string>
+    <string name="reader_open_failed">This chapter could not be opened: %1$s</string>
+    <string name="reader_cannot_open">Cannot open this chapter</string>
+    <string name="reader_back_to_chapters">Back to chapters</string>
+    <string name="reader_no_pages">No pages</string>
+    <string name="reader_no_pages_body">The source found no readable images in this chapter.</string>
+    <string name="reader_next_chapter_named">Next — %1$s</string>
+    <string name="reader_vertical_reading">Vertical reading</string>
+    <string name="reader_horizontal_reading">Horizontal reading</string>
+    <string name="reader_chapters">Chapters</string>
+    <string name="reader_display_settings">Display settings</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_page_counter">\u200E%1$d / %2$d\u200E</string>
+    <string name="reader_hint_horizontal">Tap the sides to turn · the middle hides the controls</string>
+    <string name="reader_hint_vertical">Tap the middle to hide the controls</string>
+    <string name="reader_page_unavailable">Page unavailable</string>
+    <string name="reader_page_moved">The file may have moved. Rescan the shelf.</string>
+    <string name="reader_preparing_pages">Preparing pages</string>
+    <string name="reader_page_description">Page %1$d</string>
+    <string name="reader_now_reading">Now reading</string>
+    <string name="reader_resume_page">Resume at page %1$d</string>
+    <string name="reader_display">Display</string>
+    <string name="reader_applies_every_chapter">Applies to every chapter on this device.</string>
+    <string name="reader_reading_direction">Reading direction</string>
+    <string name="reader_vertical">Vertical</string>
+    <string name="reader_vertical_support">Webtoon: one long scroll</string>
+    <string name="reader_ltr">Left to right</string>
+    <string name="reader_ltr_support">Pages turn left to right</string>
+    <string name="reader_rtl">Right to left</string>
+    <string name="reader_rtl_support">Manga: pages turn right to left</string>
+    <string name="reader_two_pages">Two pages</string>
+    <string name="reader_two_pages_support">Side by side in landscape</string>
+    <string name="reader_page_gap">Page gap</string>
+    <string name="reader_page_gap_value">%1$d dp</string>
+    <string name="reader_between_vertical_pages">Between vertical pages</string>
+    <string name="reader_background">Background</string>
+    <string name="reader_black">Black</string>
+    <string name="reader_ink">Ink</string>
+    <string name="reader_paper">Paper</string>
+    <string name="reader_selected">Selected</string>
+
+    <plurals name="reader_chapter_count">
+        <item quantity="one">1 chapter in this title</item>
+        <item quantity="other">%d chapters in this title</item>
+    </plurals>
+
+    <!-- More -->
     <string name="more_title">More</string>
+    <string name="more_subtitle">Sources, storage, about</string>
+    <string name="more_sources">Sources</string>
+    <string name="more_sources_supporting">What can provide chapters</string>
+    <string name="more_installed">On this device</string>
+    <string name="more_remote_note">Remote extensions are not wired up in this version. The source interface they will implement already exists, so adding them changes no screen.</string>
+    <string name="more_guide">Guide</string>
+    <string name="more_guide_supporting">Optional, always available</string>
+    <string name="more_guide_body">The built-in guide is twelve original pages, imported through the same source contract as a real shelf. Opening it exercises the reader, the chapter list and progress saving on this device — with no files and no connection. It can be removed from the shelf like any other title.</string>
+    <string name="more_open_guide">Open the field guide</string>
+    <string name="more_preparing_guide">Preparing the guide…</string>
+    <string name="more_guide_failed">The guide could not be prepared: %1$s</string>
+    <string name="more_backup">Backup</string>
+    <string name="more_backup_supporting">Carry the library, history and progress to another device</string>
+    <string name="more_backup_body">A backup is a versioned JSON document. Restoring merges it with this device: nothing is deleted, and the later reading position wins. Covers that point at another device’s files may not load, but titles and progress are kept.</string>
+    <string name="backup_saved">Backup saved: %1$s · %2$s.</string>
+    <string name="backup_export_failed">Export failed: %1$s</string>
+    <string name="backup_restore_failed">Restore failed: %1$s</string>
+    <string name="backup_restored">Restored %1$s · %2$s.</string>
+    <string name="backup_restored_titles">%1$d restored (%2$d new, %3$d updated)</string>
+    <string name="more_export_backup">Export backup</string>
+    <string name="more_restore_backup">Restore backup</string>
+    <string name="more_working">Working…</string>
+    <string name="more_storage">Storage</string>
+    <string name="more_storage_supporting">Where this device keeps its shelf</string>
+    <string name="more_storage_private">App-private. No storage permission is requested, and no file leaves the device except a backup you export yourself.</string>
+    <string name="more_storage_saf">Read in place through the system picker. Only archives are cached temporarily while reading; nothing is uploaded.</string>
+    <string name="more_choose_folder">Choose a folder</string>
+    <string name="more_choose_another_folder">Choose another folder</string>
+    <string name="more_use_app_folder">Use the app folder</string>
+    <string name="more_scan_after_change">After changing the folder, scan the shelf from Library.</string>
+    <string name="more_temp_files">Temporary files</string>
+    <string name="more_temp_supporting">Extracted archives and image cache</string>
+    <string name="more_calculating">Calculating…</string>
+    <string name="more_clear_body">Clearing these files never touches the database, your reading progress, or the folder you chose. They are rebuilt on demand.</string>
+    <string name="more_clearing">Clearing…</string>
+    <string name="more_clear_cache">Clear cache</string>
+    <string name="more_freed">Freed %1$s.</string>
+    <string name="more_nothing_to_clear">Nothing to clear.</string>
+    <string name="more_reader">Reader</string>
+    <string name="more_reader_body">Vertical webtoon, left-to-right and right-to-left pages, two-page spreads in landscape, and progress saved per chapter. Tap the sides to turn a page and the middle to hide the controls. A chapter is marked read only when its last page is reached.</string>
     <string name="more_about">About</string>
-    <string name="more_version">Version %1$s</string>
-    <string name="more_license">Proprietary. All rights reserved.</string>
+    <string name="more_version">Version %1$s (%2$d)</string>
+    <string name="more_license">Yomi is proprietary software. Its libraries remain under their own licenses; see NOTICE.md in the source repository.</string>
 </resources>

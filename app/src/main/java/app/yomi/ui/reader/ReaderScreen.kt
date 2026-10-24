@@ -73,6 +73,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +83,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.yomi.Graph
+import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.data.ReaderBackground
@@ -172,7 +175,7 @@ fun ReaderScreen(
 
         val title = Graph.library.manga(mangaId)
         if (title == null) {
-            error = "This title is no longer in the library."
+            error = context.getString(R.string.reader_title_gone)
             return@LaunchedEffect
         }
         manga = title
@@ -181,14 +184,14 @@ fun ReaderScreen(
         chapters = list
         val current = list.firstOrNull { it.url == chapterUrl }
         if (current == null) {
-            error = "This chapter is no longer available."
+            error = context.getString(R.string.reader_chapter_gone)
             return@LaunchedEffect
         }
         chapter = current
 
         val source = Graph.sources().byId(title.sourceId)
         if (source == null) {
-            error = "The source \"${title.sourceId}\" is not installed."
+            error = context.getString(R.string.reader_source_missing, title.sourceId)
             return@LaunchedEffect
         }
 
@@ -204,7 +207,10 @@ fun ReaderScreen(
                 )
             }
         }.getOrElse {
-            error = it.message ?: "This chapter could not be opened."
+            error = context.getString(
+                R.string.reader_open_failed,
+                it.message ?: context.getString(R.string.error_unknown),
+            )
             emptyList()
         }
     }
@@ -346,18 +352,18 @@ fun ReaderScreen(
 
         when {
             error != null -> ReaderMessage(
-                title = "Cannot open this chapter",
+                title = stringResource(R.string.reader_cannot_open),
                 body = error.orEmpty(),
-                actionLabel = "Back to chapters",
+                actionLabel = stringResource(R.string.reader_back_to_chapters),
                 onAction = onBack,
             )
 
             pages == null -> ReaderLoading(title = chapter?.name ?: manga?.title.orEmpty())
 
             pageList.isEmpty() -> ReaderMessage(
-                title = "No pages",
-                body = "The source found no readable images in this chapter.",
-                actionLabel = "Back to chapters",
+                title = stringResource(R.string.reader_no_pages),
+                body = stringResource(R.string.reader_no_pages_body),
+                actionLabel = stringResource(R.string.reader_back_to_chapters),
                 onAction = onBack,
             )
 
@@ -396,7 +402,10 @@ fun ReaderScreen(
                     item {
                         Box(modifier = Modifier.fillMaxWidth().padding(YSpace.xl)) {
                             ReaderButton(
-                                label = "Next — ${nextChapter.name}",
+                                label = stringResource(
+                                    R.string.reader_next_chapter_named,
+                                    nextChapter.name,
+                                ),
                                 onClick = { onOpenChapter(nextChapter.url) },
                             )
                         }
@@ -421,7 +430,7 @@ fun ReaderScreen(
             ) {
                 YIconButton(
                     icon = Icons.Rounded.Close,
-                    label = "Close",
+                    label = stringResource(R.string.action_close),
                     onClick = onBack,
                     tint = Color.White,
                 )
@@ -444,7 +453,13 @@ fun ReaderScreen(
                 }
                 YIconButton(
                     icon = if (settings.horizontal) Icons.Rounded.ViewStream else Icons.Rounded.ViewCarousel,
-                    label = if (settings.horizontal) "Vertical reading" else "Horizontal reading",
+                    label = stringResource(
+                        if (settings.horizontal) {
+                            R.string.reader_vertical_reading
+                        } else {
+                            R.string.reader_horizontal_reading
+                        },
+                    ),
                     onClick = toggleDirection,
                     tint = Color.White,
                 )
@@ -467,27 +482,31 @@ fun ReaderScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "${(position + 1).coerceAtMost(pageList.size)} / ${pageList.size}",
+                    text = stringResource(
+                        R.string.reader_page_counter,
+                        (position + 1).coerceAtMost(pageList.size),
+                        pageList.size,
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.8f),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     YIconButton(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
-                        label = "Chapters",
+                        label = stringResource(R.string.reader_chapters),
                         onClick = { sheet = ReaderSheet.Chapters },
                         tint = Color.White,
                     )
                     YIconButton(
                         icon = Icons.Rounded.Tune,
-                        label = "Display settings",
+                        label = stringResource(R.string.reader_display_settings),
                         onClick = { sheet = ReaderSheet.Display },
                         tint = Color.White,
                     )
                     if (nextChapter != null) {
                         YIconButton(
                             icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                            label = "Next chapter",
+                            label = stringResource(R.string.reader_next_chapter),
                             onClick = { onOpenChapter(nextChapter.url) },
                             tint = Color.White,
                         )
@@ -506,11 +525,13 @@ fun ReaderScreen(
                 .padding(bottom = 78.dp, start = YSpace.lg, end = YSpace.lg),
         ) {
             Text(
-                text = if (settings.horizontal) {
-                    "Tap the sides to turn · the middle hides the controls"
-                } else {
-                    "Tap the middle to hide the controls"
-                },
+                text = stringResource(
+                    if (settings.horizontal) {
+                        R.string.reader_hint_horizontal
+                    } else {
+                        R.string.reader_hint_vertical
+                    },
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.82f),
                 modifier = Modifier
@@ -604,9 +625,14 @@ private fun PageImage(
         Modifier.fillMaxSize()
     }
 
+    val pageDescription = if (page != null) {
+        stringResource(R.string.reader_page_description, page.index + 1)
+    } else {
+        null
+    }
     SubcomposeAsyncImage(
         model = page?.url,
-        contentDescription = page?.let { "Page ${it.index + 1}" },
+        contentDescription = pageDescription,
         contentScale = ContentScale.Fit,
         modifier = modifier,
         loading = {
@@ -622,12 +648,12 @@ private fun PageImage(
             Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Page unavailable",
+                        text = stringResource(R.string.reader_page_unavailable),
                         style = MaterialTheme.typography.labelLarge,
                         color = Color(0xFF9AA0AA),
                     )
                     Text(
-                        text = "The file may have moved. Rescan the shelf.",
+                        text = stringResource(R.string.reader_page_moved),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6E747E),
                         textAlign = TextAlign.Center,
@@ -648,7 +674,7 @@ private fun ReaderLoading(title: String) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(YSpace.lg))
             Text(
-                text = "Preparing pages",
+                text = stringResource(R.string.reader_preparing_pages),
                 style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
             )
@@ -737,12 +763,16 @@ private fun ChaptersSheet(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = YSpace.xl)) {
         Text(
-            text = "Chapters",
+            text = stringResource(R.string.reader_chapters),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = YSpace.gutter),
         )
         Text(
-            text = "${chapters.size} in this title",
+            text = pluralStringResource(
+                R.plurals.reader_chapter_count,
+                chapters.size,
+                chapters.size,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = YSpace.gutter),
@@ -772,13 +802,16 @@ private fun ChaptersSheet(
                         )
                         when {
                             current -> Text(
-                                text = "Now reading",
+                                text = stringResource(R.string.reader_now_reading),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
 
                             !item.read && item.lastPageRead > 0 -> Text(
-                                text = "Resume at page ${item.lastPageRead + 1}",
+                                text = stringResource(
+                                    R.string.reader_resume_page,
+                                    item.lastPageRead + 1,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -787,7 +820,7 @@ private fun ChaptersSheet(
                     if (item.read) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Read",
+                            contentDescription = stringResource(R.string.action_read),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
@@ -813,32 +846,35 @@ private fun DisplaySheet(
             .padding(horizontal = YSpace.gutter)
             .padding(bottom = YSpace.xxl),
     ) {
-        Text(text = "Display", style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(R.string.reader_display), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(YSpace.xs))
         Text(
-            text = "Applies to every chapter on this device.",
+            text = stringResource(R.string.reader_applies_every_chapter),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(YSpace.lg))
-        Text(text = "Reading direction", style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = stringResource(R.string.reader_reading_direction),
+            style = MaterialTheme.typography.labelLarge,
+        )
         Spacer(Modifier.height(YSpace.sm))
         DirectionOption(
-            title = "Vertical",
-            supporting = "Webtoon: one long scroll",
+            title = stringResource(R.string.reader_vertical),
+            supporting = stringResource(R.string.reader_vertical_support),
             selected = settings.direction == ReadingDirection.Vertical,
             onClick = { onDirection(ReadingDirection.Vertical) },
         )
         DirectionOption(
-            title = "Left to right",
-            supporting = "Pages turn left to right",
+            title = stringResource(R.string.reader_ltr),
+            supporting = stringResource(R.string.reader_ltr_support),
             selected = settings.direction == ReadingDirection.LeftToRight,
             onClick = { onDirection(ReadingDirection.LeftToRight) },
         )
         DirectionOption(
-            title = "Right to left",
-            supporting = "Manga: pages turn right to left",
+            title = stringResource(R.string.reader_rtl),
+            supporting = stringResource(R.string.reader_rtl_support),
             selected = settings.direction == ReadingDirection.RightToLeft,
             onClick = { onDirection(ReadingDirection.RightToLeft) },
         )
@@ -846,9 +882,12 @@ private fun DisplaySheet(
         Spacer(Modifier.height(YSpace.lg))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Two pages", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = "Side by side in landscape",
+                    text = stringResource(R.string.reader_two_pages),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.reader_two_pages_support),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -862,12 +901,12 @@ private fun DisplaySheet(
         Spacer(Modifier.height(YSpace.lg))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Page gap",
+                text = stringResource(R.string.reader_page_gap),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${settings.pageGapDp} dp",
+                text = stringResource(R.string.reader_page_gap_value, settings.pageGapDp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -878,13 +917,16 @@ private fun DisplaySheet(
             valueRange = 0f..ReaderSettingsStore.MAX_PAGE_GAP_DP.toFloat(),
         )
         Text(
-            text = "Between vertical pages",
+            text = stringResource(R.string.reader_between_vertical_pages),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(YSpace.lg))
-        Text(text = "Background", style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = stringResource(R.string.reader_background),
+            style = MaterialTheme.typography.labelLarge,
+        )
         Spacer(Modifier.height(YSpace.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(YSpace.lg)) {
             ReaderBackground.entries.forEach { tone ->
@@ -939,7 +981,7 @@ private fun DirectionOption(
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = "Selected",
+                contentDescription = stringResource(R.string.reader_selected),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
             )
@@ -996,11 +1038,14 @@ private fun ReaderBackground.surface(): Color = when (this) {
     ReaderBackground.Paper -> Color(0xFFF4F1EA)
 }
 
-private fun ReaderBackground.label(): String = when (this) {
-    ReaderBackground.Black -> "Black"
-    ReaderBackground.Ink -> "Ink"
-    ReaderBackground.Paper -> "Paper"
-}
+@Composable
+private fun ReaderBackground.label(): String = stringResource(
+    when (this) {
+        ReaderBackground.Black -> R.string.reader_black
+        ReaderBackground.Ink -> R.string.reader_ink
+        ReaderBackground.Paper -> R.string.reader_paper
+    },
+)
 
 /** Compose can be hosted inside a themed wrapper; find the Activity that owns it. */
 private tailrec fun Context.findActivity(): Activity? = when (this) {

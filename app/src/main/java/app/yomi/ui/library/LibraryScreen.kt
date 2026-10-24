@@ -27,17 +27,21 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,20 +58,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
+import app.yomi.R
+import app.yomi.data.BackupCodec
+import app.yomi.data.BackupStore
 import app.yomi.data.ContinueEntry
 import app.yomi.data.ImportReport
+import app.yomi.data.LibraryEntry
 import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
-import app.yomi.data.searchLibrary
-import app.yomi.data.sortLibrary
+import app.yomi.data.searchLibraryEntries
+import app.yomi.data.sortLibraryEntries
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
-import app.yomi.design.YBadge
 import app.yomi.design.YCover
 import app.yomi.design.YEmptyState
 import app.yomi.design.YIconButton
@@ -77,7 +86,9 @@ import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.design.YTopBar
 import app.yomi.ui.common.MangaCard
+import app.yomi.ui.common.MangaRow
 import app.yomi.ui.common.openGuide
+import app.yomi.ui.common.sourceLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,19 +96,21 @@ import kotlinx.coroutines.withContext
 /**
  * The shelf the user opens the app for: continuing, then everything else.
  *
- * "Continue reading" comes before the grid because a returning reader has one
+ * "Continue reading" comes before the shelf because a returning reader has one
  * intention — resume — and a wall of covers makes them re-find a chapter they
  * already chose. The empty state is a real onboarding path, not a sentence that
- * points at an unlabeled icon.
+ * points at an unlabeled icon. It offers the local folder, a backup restore, the
+ * optional guide and the sources tab without pretending a remote source exists.
  */
 @Composable
 fun LibraryScreen(
     onOpen: (Long) -> Unit,
     onResume: (Long, String) -> Unit,
     onOpenGuide: (Long, String) -> Unit,
-    onChooseWelcome: () -> Unit,
+    onBrowse: () -> Unit,
 ) {
-    val titles by Graph.library.observeLibrary().collectAsState(initial = emptyList())
+    val entryFlow by Graph.library.observeLibraryEntries().collectAsState(initial = null)
+    val entries = entryFlow.orEmpty()
     val continueReading by Graph.library.observeContinue(6).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -105,16 +118,19 @@ fun LibraryScreen(
 
     var busy by remember { mutableStateOf(false) }
     var guideBusy by remember { mutableStateOf(false) }
+    var backupBusy by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<ImportReport?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var layout by rememberSaveable { mutableStateOf(LibraryLayout.Grid) }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.Title) }
     var sortMenu by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    val visible = remember(titles, sort, query) {
-        searchLibrary(sortLibrary(titles, sort), query)
+    val visible = remember(entries, sort, query) {
+        searchLibraryEntries(sortLibraryEntries(entries, sort), query)
     }
 
     fun scan() {
@@ -125,7 +141,12 @@ fun LibraryScreen(
             val result = withContext(Dispatchers.IO) { runCatching { importer.importAll() } }
             busy = false
             result.onSuccess { report = it }
-                .onFailure { message = it.message ?: "The shelf could not be scanned." }
+                .onFailure {
+                    message = context.getString(
+                        R.string.library_scan_failed,
+                        it.message ?: context.getString(R.string.error_unknown),
+                    )
+                }
         }
     }
 
@@ -144,7 +165,44 @@ fun LibraryScreen(
                 Graph.shelfLocation.useTree(uri)
                 scan()
             } else {
-                message = "That folder cannot be kept across restarts; choose another."
+                message = context.getString(R.string.library_folder_failed)
+            }
+        }
+    }
+
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            backupBusy = true
+            backupStatus = null
+            scope.launch {
+                val status = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val text = BackupStore(context.contentResolver).read(uri)
+                        val backup = BackupCodec.decode(text)
+                        val restored = Graph.library.restore(backup)
+                        val titles = context.getString(
+                            R.string.library_restore_title_detail,
+                            restored.restored,
+                            restored.added,
+                            restored.updated,
+                        )
+                        val chapters = context.resources.getQuantityString(
+                            R.plurals.chapter_count,
+                            restored.chapters,
+                            restored.chapters,
+                        )
+                        context.getString(R.string.library_restore_saved, titles, chapters)
+                    }.getOrElse {
+                        context.getString(
+                            R.string.library_restore_failed,
+                            it.message ?: context.getString(R.string.error_unknown),
+                        )
+                    }
+                }
+                backupBusy = false
+                backupStatus = status
             }
         }
     }
@@ -157,220 +215,284 @@ fun LibraryScreen(
             val result = runCatching { openGuide() }
             guideBusy = false
             result.onSuccess { onOpenGuide(it.mangaId, it.chapterUrl) }
-                .onFailure { message = it.message ?: "The guide could not be opened." }
+                .onFailure {
+                    message = context.getString(
+                        R.string.library_guide_failed,
+                        it.message ?: context.getString(R.string.error_unknown),
+                    )
+                }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = YSize.coverWidth),
-            contentPadding = PaddingValues(
-                start = YSpace.gutter,
-                end = YSpace.gutter,
-                bottom = YSpace.pageBottom,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(YSpace.md),
-            verticalArrangement = Arrangement.spacedBy(YSpace.lg),
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                YTopBar(
-                    title = "Library",
-                    subtitle = subtitleFor(titles.size, visible.size, query, busy),
-                    horizontalPadding = 0.dp,
-                    actions = {
-                        YIconButton(
-                            icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                            label = if (searchOpen) "Close search" else "Search library",
-                            onClick = {
-                                searchOpen = !searchOpen
-                                if (!searchOpen) query = ""
+    LazyVerticalGrid(
+        columns = if (layout == LibraryLayout.Grid) {
+            GridCells.Adaptive(minSize = YSize.coverWidth)
+        } else {
+            GridCells.Fixed(1)
+        },
+        contentPadding = PaddingValues(
+            start = YSpace.gutter,
+            end = YSpace.gutter,
+            bottom = YSpace.pageBottom,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (layout == LibraryLayout.Grid) YSpace.md else 0.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(YSpace.lg),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            YTopBar(
+                title = stringResource(R.string.library_title),
+                subtitle = librarySubtitle(
+                    count = entries.size,
+                    visible = visible.size,
+                    query = query,
+                    busy = busy,
+                    loading = entryFlow == null,
+                ),
+                horizontalPadding = 0.dp,
+                actions = {
+                    YIconButton(
+                        icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                        label = stringResource(
+                            if (searchOpen) R.string.library_search_close else R.string.library_search_open,
+                        ),
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) query = ""
+                        },
+                    )
+                    YIconButton(
+                        icon = if (layout == LibraryLayout.Grid) {
+                            Icons.Rounded.ViewList
+                        } else {
+                            Icons.Rounded.GridView
+                        },
+                        label = stringResource(
+                            if (layout == LibraryLayout.Grid) {
+                                R.string.library_switch_to_list
+                            } else {
+                                R.string.library_switch_to_grid
                             },
+                        ),
+                        onClick = {
+                            layout = if (layout == LibraryLayout.Grid) {
+                                LibraryLayout.List
+                            } else {
+                                LibraryLayout.Grid
+                            }
+                        },
+                    )
+                    Box {
+                        YIconButton(
+                            icon = Icons.Rounded.Sort,
+                            label = stringResource(R.string.library_sort),
+                            onClick = { sortMenu = true },
                         )
-                        Box {
-                            YIconButton(
-                                icon = Icons.AutoMirrored.Rounded.Sort,
-                                label = "Sort library",
-                                onClick = { sortMenu = true },
+                        DropdownMenu(
+                            expanded = sortMenu,
+                            onDismissRequest = { sortMenu = false },
+                        ) {
+                            LibrarySort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label()) },
+                                    onClick = {
+                                        sort = option
+                                        sortMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (option == sort) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = stringResource(R.string.action_selected),
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        YIconButton(
+                            icon = Icons.Rounded.MoreVert,
+                            label = stringResource(R.string.library_actions),
+                            onClick = { menuOpen = true },
+                        )
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.library_choose_folder)) },
+                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                                enabled = !busy,
+                                onClick = {
+                                    menuOpen = false
+                                    chooseFolder.launch(null)
+                                },
                             )
-                            DropdownMenu(
-                                expanded = sortMenu,
-                                onDismissRequest = { sortMenu = false },
-                            ) {
-                                LibrarySort.entries.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.label) },
-                                        onClick = {
-                                            sort = option
-                                            sortMenu = false
-                                        },
-                                        trailingIcon = {
-                                            if (option == sort) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Check,
-                                                    contentDescription = "Selected",
-                                                )
-                                            }
-                                        },
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (busy) R.string.library_scanning else R.string.library_scan,
+                                        ),
                                     )
-                                }
-                            }
-                        }
-                        Box {
-                            YIconButton(
-                                icon = Icons.Rounded.MoreVert,
-                                label = "Library actions",
-                                onClick = { menuOpen = true },
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                                enabled = !busy,
+                                onClick = {
+                                    menuOpen = false
+                                    scan()
+                                },
                             )
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Choose shelf folder") },
-                                    leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
-                                    enabled = !busy,
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.library_restore_backup)) },
+                                leadingIcon = { Icon(Icons.Rounded.Restore, null) },
+                                enabled = !backupBusy,
+                                onClick = {
+                                    menuOpen = false
+                                    importBackup.launch(
+                                        arrayOf(
+                                            "application/json",
+                                            "text/plain",
+                                            "application/octet-stream",
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
+        if (searchOpen) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.library_search_hint)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                        )
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = YSpace.sm),
+                )
+            }
+        }
+
+        if (entryFlow == null) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(YSpace.xxl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        } else if (entries.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyShelf(
+                    busy = busy,
+                    guideBusy = guideBusy,
+                    backupBusy = backupBusy,
+                    report = report,
+                    message = message,
+                    backupStatus = backupStatus,
+                    onChooseFolder = { chooseFolder.launch(null) },
+                    onRestoreBackup = {
+                        importBackup.launch(
+                            arrayOf(
+                                "application/json",
+                                "text/plain",
+                                "application/octet-stream",
+                            ),
+                        )
+                    },
+                    onBrowse = onBrowse,
+                    onStartGuide = { startGuide() },
+                )
+            }
+        } else {
+            if (continueReading.isNotEmpty() && query.isBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        SectionLabel(
+                            title = stringResource(R.string.library_continue_reading),
+                            supporting = stringResource(R.string.library_continue_supporting),
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(end = YSpace.gutter),
+                            horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            rowItems(continueReading, key = { it.manga.id }) { entry ->
+                                ContinueCard(
+                                    entry = entry,
                                     onClick = {
-                                        menuOpen = false
-                                        chooseFolder.launch(null)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (busy) "Scanning…" else "Scan the shelf") },
-                                    leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                                    enabled = !busy,
-                                    onClick = {
-                                        menuOpen = false
-                                        scan()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Show welcome screen") },
-                                    leadingIcon = { Icon(Icons.Rounded.AutoStories, null) },
-                                    enabled = !busy,
-                                    onClick = {
-                                        menuOpen = false
-                                        onChooseWelcome()
+                                        if (entry.chapterRead) {
+                                            onOpen(entry.manga.id)
+                                        } else {
+                                            onResume(entry.manga.id, entry.chapterUrl)
+                                        }
                                     },
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SectionLabel(
+                    title = stringResource(
+                        if (query.isBlank()) R.string.library_your_shelf else R.string.library_search_results,
+                    ),
+                    supporting = if (query.isNotBlank()) {
+                        pluralStringResource(R.plurals.matching_count, visible.size, visible.size)
+                    } else {
+                        pluralStringResource(R.plurals.title_count, entries.size, entries.size)
                     },
                 )
             }
 
-            if (searchOpen) {
+            if (report != null || message != null || backupStatus != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text("Search title or author") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                            )
-                        },
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = YSpace.sm),
-                    )
-                }
-            }
-
-            if (titles.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyShelf(
-                        busy = busy,
-                        guideBusy = guideBusy,
-                        report = report,
-                        message = message,
-                        onChooseFolder = { chooseFolder.launch(null) },
-                        onStartGuide = { startGuide() },
-                        onShowWelcome = onChooseWelcome,
-                    )
-                }
-            } else {
-                if (continueReading.isNotEmpty() && query.isBlank()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column {
-                            SectionLabel(
-                                title = "Continue reading",
-                                supporting = "Pick up exactly where you stopped",
-                            )
-                            LazyRow(
-                                contentPadding = PaddingValues(end = YSpace.gutter),
-                                horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                rowItems(continueReading, key = { it.manga.id }) { entry ->
-                                    ContinueCard(
-                                        entry = entry,
-                                        onClick = {
-                                            if (entry.chapterRead) {
-                                                onOpen(entry.manga.id)
-                                            } else {
-                                                onResume(entry.manga.id, entry.chapterUrl)
-                                            }
-                                        },
-                                    )
-                                }
-                            }
+                    Column {
+                        if (report != null) {
+                            StatusText(reportLabel(report!!), isError = false)
+                        }
+                        if (message != null) {
+                            StatusText(message.orEmpty(), isError = true)
+                        }
+                        if (backupStatus != null) {
+                            StatusText(backupStatus.orEmpty(), isError = false)
                         }
                     }
                 }
+            }
 
+            if (visible.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    SectionLabel(
-                        title = if (query.isBlank()) "Your shelf" else "Search results",
-                        supporting = when {
-                            query.isNotBlank() -> if (visible.size == 1) {
-                                "1 matching title"
-                            } else {
-                                "${visible.size} matching titles"
-                            }
-                            titles.size == 1 -> "1 title"
-                            else -> "${titles.size} titles"
-                        },
+                    YEmptyState(
+                        title = stringResource(R.string.library_no_matches_title),
+                        body = stringResource(R.string.library_no_matches_body, query.trim()),
+                        actionLabel = stringResource(R.string.action_clear_search),
+                        onAction = { query = "" },
                     )
                 }
-
-                if (report != null || message != null) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            text = message ?: reportLabel(report!!),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (message != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = YSpace.sm),
-                        )
-                    }
-                }
-
-                if (visible.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        YEmptyState(
-                            title = "No matches",
-                            body = "No title or author matches \"${query.trim()}\".",
-                            actionLabel = "Clear search",
-                            onAction = { query = "" },
-                        )
-                    }
-                } else {
-                    items(visible, key = { it.id }) { manga ->
-                        MangaCard(
-                            title = manga.title,
-                            coverUrl = manga.coverUrl,
-                            supporting = manga.author,
-                            onClick = { onOpen(manga.id) },
-                        )
-                    }
+            } else {
+                items(visible, key = { it.manga.id }) { entry ->
+                    ShelfItem(entry = entry, layout = layout, onClick = { onOpen(entry.manga.id) })
                 }
             }
         }
@@ -378,14 +500,71 @@ fun LibraryScreen(
 }
 
 @Composable
+private fun ShelfItem(
+    entry: LibraryEntry,
+    layout: LibraryLayout,
+    onClick: () -> Unit,
+) {
+    val source = sourceLabel(
+        sourceId = entry.manga.sourceId,
+        fallback = Graph.sources().byId(entry.manga.sourceId)?.name ?: entry.manga.sourceId,
+    )
+    val total = entry.totalChapters
+    val read = entry.readChapters
+    val progressLabel = if (total > 0) {
+        stringResource(R.string.library_progress, read, total)
+    } else {
+        null
+    }
+    val progress = entry.progress
+
+    if (layout == LibraryLayout.Grid) {
+        MangaCard(
+            title = entry.manga.title,
+            coverUrl = entry.manga.coverUrl,
+            source = source,
+            supporting = entry.manga.author,
+            progressLabel = progressLabel,
+            progress = progress,
+            onClick = onClick,
+        )
+    } else {
+        MangaRow(
+            title = entry.manga.title,
+            coverUrl = entry.manga.coverUrl,
+            source = source,
+            supporting = entry.manga.author,
+            progressLabel = progressLabel,
+            progress = progress,
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun StatusText(text: String, isError: Boolean) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = YSpace.sm),
+    )
+}
+
+@Composable
 private fun EmptyShelf(
     busy: Boolean,
     guideBusy: Boolean,
+    backupBusy: Boolean,
     report: ImportReport?,
     message: String?,
+    backupStatus: String?,
     onChooseFolder: () -> Unit,
+    onRestoreBackup: () -> Unit,
+    onBrowse: () -> Unit,
     onStartGuide: () -> Unit,
-    onShowWelcome: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -407,46 +586,56 @@ private fun EmptyShelf(
                 YMark(modifier = Modifier.size(72.dp))
                 Spacer(Modifier.height(YSpace.lg))
                 Text(
-                    text = "An empty shelf is a starting point.",
+                    text = stringResource(R.string.library_empty_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(YSpace.xs))
                 Text(
-                    text = "Choose the folder that holds your manga — one folder per title, " +
-                        "images or .cbz inside — or read the guide that is already here. " +
-                        "Nothing leaves this device.",
+                    text = stringResource(R.string.library_empty_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(YSpace.lg))
                 YActionButton(
-                    label = if (busy) "Scanning…" else "Choose my manga folder",
+                    label = stringResource(
+                        if (busy) R.string.library_scanning else R.string.library_choose_my_folder,
+                    ),
                     onClick = onChooseFolder,
                     icon = Icons.Rounded.FolderOpen,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && !guideBusy,
+                    enabled = !busy && !guideBusy && !backupBusy,
                     loading = busy,
                 )
                 Spacer(Modifier.height(YSpace.sm))
                 YActionButton(
-                    label = "Open the built-in guide",
-                    onClick = onStartGuide,
-                    icon = Icons.Rounded.AutoStories,
+                    label = stringResource(R.string.library_restore_backup),
+                    onClick = onRestoreBackup,
+                    icon = Icons.Rounded.Restore,
                     style = YActionStyle.Tonal,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && !guideBusy,
-                    loading = guideBusy,
+                    enabled = !busy && !guideBusy && !backupBusy,
+                    loading = backupBusy,
                 )
                 Spacer(Modifier.height(YSpace.sm))
                 YActionButton(
-                    label = "Show the welcome screen",
-                    onClick = onShowWelcome,
+                    label = stringResource(R.string.library_browse_sources),
+                    onClick = onBrowse,
                     style = YActionStyle.Quiet,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && !guideBusy,
+                    enabled = !busy && !guideBusy && !backupBusy,
+                )
+                Spacer(Modifier.height(YSpace.sm))
+                YActionButton(
+                    label = stringResource(R.string.library_open_guide),
+                    onClick = onStartGuide,
+                    icon = Icons.Rounded.AutoStories,
+                    style = YActionStyle.Quiet,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && !guideBusy && !backupBusy,
+                    loading = guideBusy,
                 )
                 if (report != null) {
                     Spacer(Modifier.height(YSpace.md))
@@ -454,6 +643,16 @@ private fun EmptyShelf(
                         text = reportLabel(report),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (backupStatus != null) {
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = backupStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                 }
                 if (message != null) {
@@ -462,6 +661,7 @@ private fun EmptyShelf(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.error,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -545,9 +745,13 @@ private fun ContinueCard(entry: ContinueEntry, onClick: () -> Unit) {
                 Spacer(Modifier.width(YSpace.xs))
                 Text(
                     text = when {
-                        entry.chapterRead -> "Finished · read again"
-                        total > 0 -> "Page ${(page + 1).coerceAtMost(total)} of $total"
-                        else -> "Continue"
+                        entry.chapterRead -> stringResource(R.string.library_finished_read_again)
+                        total > 0 -> stringResource(
+                            R.string.library_progress,
+                            (page + 1).coerceAtMost(total),
+                            total,
+                        )
+                        else -> stringResource(R.string.library_continue)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.primary,
@@ -575,18 +779,47 @@ private fun ContinueCard(entry: ContinueEntry, onClick: () -> Unit) {
     }
 }
 
-private fun subtitleFor(count: Int, visible: Int, query: String, busy: Boolean): String = when {
-    busy -> "Scanning the shelf…"
-    count == 0 -> "No titles yet"
-    query.isNotBlank() -> "$visible of $count titles"
-    count == 1 -> "1 title"
-    else -> "$count titles"
+@Composable
+private fun librarySubtitle(
+    count: Int,
+    visible: Int,
+    query: String,
+    busy: Boolean,
+    loading: Boolean,
+): String = when {
+    busy -> stringResource(R.string.library_subtitle_scanning)
+    loading -> stringResource(R.string.library_subtitle_loading)
+    count == 0 -> stringResource(R.string.library_subtitle_none)
+    query.isNotBlank() -> stringResource(R.string.library_visible_of, visible, count)
+    else -> pluralStringResource(R.plurals.title_count, count, count)
 }
 
+@Composable
 private fun reportLabel(report: ImportReport): String {
-    if (report.titles == 0 && report.failures.isEmpty()) return "No titles found in that folder."
-    val titles = if (report.titles == 1) "1 title" else "${report.titles} titles"
-    val chapters = if (report.chapters == 1) "1 chapter" else "${report.chapters} chapters"
-    val base = "$titles · $chapters"
-    return if (report.failures.isEmpty()) base else "$base · ${report.failures.size} failed"
+    if (report.titles == 0 && report.failures.isEmpty()) {
+        return stringResource(R.string.library_import_none)
+    }
+    val titles = pluralStringResource(R.plurals.title_count, report.titles, report.titles)
+    val chapters = pluralStringResource(R.plurals.chapter_count, report.chapters, report.chapters)
+    return if (report.failures.isEmpty()) {
+        stringResource(R.string.library_import_summary, titles, chapters)
+    } else {
+        val failures = pluralStringResource(
+            R.plurals.failure_count,
+            report.failures.size,
+            report.failures.size,
+        )
+        stringResource(R.string.library_import_summary_failed, titles, chapters, failures)
+    }
 }
+
+@Composable
+private fun LibrarySort.label(): String = stringResource(
+    when (this) {
+        LibrarySort.Title -> R.string.library_sort_title
+        LibrarySort.RecentlyRead -> R.string.library_sort_recent_read
+        LibrarySort.RecentlyAdded -> R.string.library_sort_recent_added
+    },
+)
+
+private enum class LibraryLayout { Grid, List }

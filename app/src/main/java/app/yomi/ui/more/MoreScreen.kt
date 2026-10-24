@@ -32,12 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.BuildConfig
 import app.yomi.Graph
+import app.yomi.R
 import app.yomi.data.BackupCodec
 import app.yomi.data.BackupStore
 import app.yomi.data.StorageTools
@@ -48,6 +50,7 @@ import app.yomi.design.YSectionHeader
 import app.yomi.design.YSize
 import app.yomi.design.YTopBar
 import app.yomi.ui.common.openGuide
+import app.yomi.ui.common.sourceLabel
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,11 +61,10 @@ import kotlinx.coroutines.withContext
  *
  * Nothing here is a switch that does not exist yet: unfinished capabilities are
  * described as unfinished, because a dead toggle is a promise the app breaks on
- * the first tap.
+ * the first tap. The welcome gate is gone; the guide remains an optional action.
  */
 @Composable
 fun MoreScreen(
-    onReplayWelcome: () -> Unit,
     onOpenGuide: (Long, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -86,7 +88,10 @@ fun MoreScreen(
             guideBusy = false
             result.onSuccess { onOpenGuide(it.mangaId, it.chapterUrl) }
                 .onFailure {
-                    guideStatus = "The guide could not be prepared: ${it.message ?: "unknown error"}"
+                    guideStatus = context.getString(
+                        R.string.more_guide_failed,
+                        it.message ?: context.getString(R.string.error_unknown),
+                    )
                 }
         }
     }
@@ -105,7 +110,7 @@ fun MoreScreen(
             }.onFailure {
                 Toast.makeText(
                     context,
-                    "That folder cannot be kept across restarts; choose another.",
+                    context.getString(R.string.library_folder_failed),
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -124,14 +129,26 @@ fun MoreScreen(
                         val snapshot = Graph.library.snapshot()
                         val json = BackupCodec.encode(snapshot)
                         BackupStore(context.contentResolver).write(uri, json)
-                        val chapters = snapshot.titles.sumOf { it.chapters.size }
-                        "Backup saved: ${plural(snapshot.titles.size, "title", "titles")} · " +
-                            "${plural(chapters, "chapter", "chapters")}."
+                        val titles = context.resources.getQuantityString(
+                            R.plurals.title_count,
+                            snapshot.titles.size,
+                            snapshot.titles.size,
+                        )
+                        val chapters = context.resources.getQuantityString(
+                            R.plurals.chapter_count,
+                            snapshot.titles.sumOf { it.chapters.size },
+                            snapshot.titles.sumOf { it.chapters.size },
+                        )
+                        context.getString(R.string.backup_saved, titles, chapters)
+                    }.getOrElse {
+                        context.getString(
+                            R.string.backup_export_failed,
+                            it.message ?: it::class.simpleName
+                                ?: context.getString(R.string.error_unknown),
+                        )
                     }
                 }
-                backupStatus = result.getOrElse {
-                    "Export failed: ${it.message ?: it::class.simpleName}"
-                }
+                backupStatus = result
                 backupBusy = false
             }
         }
@@ -149,14 +166,27 @@ fun MoreScreen(
                         val text = BackupStore(context.contentResolver).read(uri)
                         val backup = BackupCodec.decode(text)
                         val report = Graph.library.restore(backup)
-                        "Restored ${plural(report.restored, "title", "titles")} " +
-                            "(${report.added} new, ${report.updated} updated) · " +
-                            "${plural(report.chapters, "chapter", "chapters")}."
+                        val titles = context.getString(
+                            R.string.backup_restored_titles,
+                            report.restored,
+                            report.added,
+                            report.updated,
+                        )
+                        val chapters = context.resources.getQuantityString(
+                            R.plurals.chapter_count,
+                            report.chapters,
+                            report.chapters,
+                        )
+                        context.getString(R.string.backup_restored, titles, chapters)
+                    }.getOrElse {
+                        context.getString(
+                            R.string.backup_restore_failed,
+                            it.message ?: it::class.simpleName
+                                ?: context.getString(R.string.error_unknown),
+                        )
                     }
                 }
-                backupStatus = result.getOrElse {
-                    "Restore failed: ${it.message ?: it::class.simpleName}"
-                }
+                backupStatus = result
                 backupBusy = false
             }
         }
@@ -167,27 +197,40 @@ fun MoreScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = YSpace.gutter, end = YSpace.gutter, bottom = YSpace.pageBottom),
+        contentPadding = PaddingValues(
+            start = YSpace.gutter,
+            end = YSpace.gutter,
+            bottom = YSpace.pageBottom,
+        ),
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
         item {
             YTopBar(
-                title = "More",
-                subtitle = "Sources, storage, about",
+                title = stringResource(R.string.more_title),
+                subtitle = stringResource(R.string.more_subtitle),
                 horizontalPadding = 0.dp,
             )
         }
 
         item {
-            YSectionHeader(title = "Sources", supporting = "What can provide chapters")
+            YSectionHeader(
+                title = stringResource(R.string.more_sources),
+                supporting = stringResource(R.string.more_sources_supporting),
+            )
             YCard {
                 Graph.sources().all().forEachIndexed { index, source ->
                     if (index > 0) Spacer(Modifier.height(YSpace.md))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(source.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = sourceLabel(source.id, source.name),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
                             Text(
                                 text = source.id,
                                 style = MaterialTheme.typography.bodySmall,
@@ -195,7 +238,7 @@ fun MoreScreen(
                             )
                         }
                         Text(
-                            text = "Installed",
+                            text = stringResource(R.string.more_installed),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -203,9 +246,7 @@ fun MoreScreen(
                 }
                 Spacer(Modifier.height(YSpace.md))
                 Text(
-                    text = "Remote extensions are not wired up in this version. The source " +
-                        "interface they will implement already exists, so adding them changes " +
-                        "no screen.",
+                    text = stringResource(R.string.more_remote_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -214,29 +255,22 @@ fun MoreScreen(
 
         item {
             YSectionHeader(
-                title = "Welcome & guide",
-                supporting = "The first-run path, always available again",
+                title = stringResource(R.string.more_guide),
+                supporting = stringResource(R.string.more_guide_supporting),
             )
             YCard {
                 Text(
-                    text = "The built-in guide is twelve original pages, imported through the " +
-                        "same source contract as a real shelf. Opening it proves the reader, the " +
-                        "chapter list and progress saving on this device — with no files and no " +
-                        "connection. It can be removed from the shelf like any other title.",
+                    text = stringResource(R.string.more_guide_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
                 MoreAction(
-                    label = if (guideBusy) "Preparing the guide…" else "Open the field guide",
+                    label = stringResource(
+                        if (guideBusy) R.string.more_preparing_guide else R.string.more_open_guide,
+                    ),
                     enabled = !guideBusy,
                     onClick = { startGuide() },
-                )
-                Spacer(Modifier.height(YSpace.xs))
-                MoreAction(
-                    label = "Replay the welcome screen",
-                    enabled = !guideBusy,
-                    onClick = onReplayWelcome,
                 )
                 if (guideStatus != null) {
                     Spacer(Modifier.height(YSpace.sm))
@@ -251,21 +285,20 @@ fun MoreScreen(
 
         item {
             YSectionHeader(
-                title = "Backup",
-                supporting = "Carry the library, history and progress to another device",
+                title = stringResource(R.string.more_backup),
+                supporting = stringResource(R.string.more_backup_supporting),
             )
             YCard {
                 Text(
-                    text = "A backup is a versioned JSON document. Restoring merges it " +
-                        "with this device: nothing is deleted, and the later reading " +
-                        "position wins. Covers that point at another device's files may " +
-                        "not load, but titles and progress are kept.",
+                    text = stringResource(R.string.more_backup_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
                 MoreAction(
-                    label = if (backupBusy) "Working…" else "Export backup",
+                    label = stringResource(
+                        if (backupBusy) R.string.more_working else R.string.more_export_backup,
+                    ),
                     enabled = !backupBusy,
                     onClick = {
                         exportBackup.launch("yomi-backup-${LocalDate.now()}.json")
@@ -273,11 +306,15 @@ fun MoreScreen(
                 )
                 Spacer(Modifier.height(YSpace.xs))
                 MoreAction(
-                    label = "Restore backup",
+                    label = stringResource(R.string.more_restore_backup),
                     enabled = !backupBusy,
                     onClick = {
                         importBackup.launch(
-                            arrayOf("application/json", "text/plain", "application/octet-stream"),
+                            arrayOf(
+                                "application/json",
+                                "text/plain",
+                                "application/octet-stream",
+                            ),
                         )
                     },
                 )
@@ -293,7 +330,10 @@ fun MoreScreen(
         }
 
         item {
-            YSectionHeader(title = "Storage", supporting = "Where this device keeps its shelf")
+            YSectionHeader(
+                title = stringResource(R.string.more_storage),
+                supporting = stringResource(R.string.more_storage_supporting),
+            )
             YCard {
                 Text(
                     text = Graph.local().shelfPath(),
@@ -302,31 +342,37 @@ fun MoreScreen(
                 )
                 Spacer(Modifier.height(YSpace.sm))
                 Text(
-                    text = if (chosenTree == null) {
-                        "App-private. No storage permission is requested, and no file " +
-                            "leaves the device except a backup you export yourself."
-                    } else {
-                        "Read in place through the system picker. Only archives are cached " +
-                            "temporarily while reading; nothing is uploaded."
-                    },
+                    text = stringResource(
+                        if (chosenTree == null) {
+                            R.string.more_storage_private
+                        } else {
+                            R.string.more_storage_saf
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
                 MoreAction(
-                    label = if (chosenTree == null) "Choose a folder" else "Choose another folder",
+                    label = stringResource(
+                        if (chosenTree == null) {
+                            R.string.more_choose_folder
+                        } else {
+                            R.string.more_choose_another_folder
+                        },
+                    ),
                     onClick = { chooseFolder.launch(null) },
                 )
                 if (chosenTree != null) {
                     Spacer(Modifier.height(YSpace.xs))
                     MoreAction(
-                        label = "Use the app folder",
+                        label = stringResource(R.string.more_use_app_folder),
                         onClick = { Graph.shelfLocation.clear() },
                     )
                 }
                 Spacer(Modifier.height(YSpace.sm))
                 Text(
-                    text = "After changing the folder, scan the shelf from Library.",
+                    text = stringResource(R.string.more_scan_after_change),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -335,13 +381,13 @@ fun MoreScreen(
 
         item {
             YSectionHeader(
-                title = "Temporary files",
-                supporting = "Extracted archives and image cache",
+                title = stringResource(R.string.more_temp_files),
+                supporting = stringResource(R.string.more_temp_supporting),
             )
             YCard {
                 Text(
                     text = when (val bytes = cacheBytes) {
-                        null -> "Calculating…"
+                        null -> stringResource(R.string.more_calculating)
                         else -> StorageTools.formatBytes(bytes)
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -349,14 +395,15 @@ fun MoreScreen(
                 )
                 Spacer(Modifier.height(YSpace.xs))
                 Text(
-                    text = "Clearing these files never touches the database, your reading " +
-                        "progress, or the folder you chose. They are rebuilt on demand.",
+                    text = stringResource(R.string.more_clear_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
                 MoreAction(
-                    label = if (cacheBusy) "Clearing…" else "Clear cache",
+                    label = stringResource(
+                        if (cacheBusy) R.string.more_clearing else R.string.more_clear_cache,
+                    ),
                     enabled = !cacheBusy && (cacheBytes ?: 0L) > 0L,
                     onClick = {
                         cacheBusy = true
@@ -372,9 +419,12 @@ fun MoreScreen(
                                 StorageTools.bytesIn(context.cacheDir)
                             }
                             cacheStatus = if (freed > 0) {
-                                "Freed ${StorageTools.formatBytes(freed)}."
+                                context.getString(
+                                    R.string.more_freed,
+                                    StorageTools.formatBytes(freed),
+                                )
                             } else {
-                                "Nothing to clear."
+                                context.getString(R.string.more_nothing_to_clear)
                             }
                             cacheBusy = false
                         }
@@ -392,13 +442,10 @@ fun MoreScreen(
         }
 
         item {
-            YSectionHeader(title = "Reader")
+            YSectionHeader(title = stringResource(R.string.more_reader))
             YCard {
                 Text(
-                    text = "Vertical webtoon, left-to-right and right-to-left pages, two-page " +
-                        "spreads in landscape, and progress saved per chapter. Tap the sides to " +
-                        "turn a page and the middle to hide the controls. A chapter is marked " +
-                        "read only when its last page is reached.",
+                    text = stringResource(R.string.more_reader_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -406,18 +453,25 @@ fun MoreScreen(
         }
 
         item {
-            YSectionHeader(title = "About")
+            YSectionHeader(title = stringResource(R.string.more_about))
             YCard {
-                Text("Yomi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.more_version,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(YSpace.md))
                 Text(
-                    text = "Yomi is proprietary software. Its libraries remain under their own " +
-                        "licenses; see NOTICE.md in the source repository.",
+                    text = stringResource(R.string.more_license),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -454,6 +508,3 @@ private fun MoreAction(
         )
     }
 }
-
-private fun plural(count: Int, one: String, many: String): String =
-    if (count == 1) "1 $one" else "$count $many"
