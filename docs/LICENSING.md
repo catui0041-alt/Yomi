@@ -45,7 +45,12 @@
 رخصة Error Prone annotations 2.36.0 مؤكدة من
 [POM الرسمي](https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.36.0/error_prone_annotations-2.36.0.pom)
 بتاريخ 2026-10-24. الاعتماد لحزمة الاختبار وحدها؛ يعالج التعريفات المفقودة التي
-أظهرها تشغيل `40102975079` دون تعطيل التصغير أو تجاهل خطأ R8.
+أظهرها تشغيل `40102975079`. تشغيل `40105497783` كشف أيضًا مرجعًا قديمًا إلى
+`javax.lang.model.element.Modifier` داخل annotation ذات احتفاظ `CLASS`، وفق
+[المصدر الرسمي](https://github.com/google/error-prone/blob/v2.36.0/annotations/src/main/java/com/google/errorprone/annotations/IncompatibleModifiers.java).
+هذا enum من مترجم Java لا يدخل Android؛ الاستثناء المحدد له في
+`app/test-proguard-rules.pro` يخص APK الاختبار فقط، مع استمرار التصغير وفحص
+بقية الأصناف المفقودة.
 
 | المشروع | الرخصة | الدليل |
 |---|---|---|
