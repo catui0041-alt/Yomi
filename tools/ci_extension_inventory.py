@@ -45,6 +45,7 @@ def main():
     downloads.mkdir(parents=True, exist_ok=True)
     sdk = pathlib.Path(os.environ["ANDROID_HOME"])
     apksigner = sdk / "build-tools/37.0.0/apksigner"
+    aapt2 = sdk / "build-tools/37.0.0/aapt2"
     apkanalyzer = shutil.which("apkanalyzer") or str(next(sdk.glob("cmdline-tools/*/bin/apkanalyzer")))
     android = "{http://schemas.android.com/apk/res/android}"
     reports = []
@@ -77,12 +78,26 @@ def main():
         features = [node.get(android + "name") for node in root.findall("uses-feature")]
         if "tachiyomi.extension" not in features:
             raise ValueError("Missing extension feature")
-        metadata = {
-            node.get(android + "name"): node.get(android + "value")
-            for node in root.findall("application/meta-data")
-        }
+        # apkanalyzer prints float-typed values as raw IEEE-754 bits
+        # ("1070386368.000000" for 1.6). aapt2 prints the declared value, so
+        # read metadata from it and keep the analyzer XML for structure only.
+        tree = command(str(aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk))
+        (output / f"{fixture['key']}-manifest-tree.txt").write_text(tree)
+        metadata = {}
+        metadata_name = None
+        for line in tree.splitlines():
+            line = line.strip()
+            if line.startswith("E: meta-data"):
+                metadata_name = None
+            elif line.startswith("A: ") and ":name(" in line:
+                metadata_name = re.search(r'="([^"]+)"', line).group(1)
+            elif line.startswith("A: ") and ":value(" in line and metadata_name:
+                value = re.search(r'\)=(?:"([^"]*)"|(\S+))', line)
+                metadata[metadata_name] = value.group(1) if value.group(1) is not None else value.group(2)
         if metadata.get("tachiyomix.extensionLib") != lock["api"]:
-            raise ValueError("Extension API mismatch")
+            raise ValueError(
+                f"Extension API mismatch: {metadata.get('tachiyomix.extensionLib')!r} != {lock['api']!r}"
+            )
         if not metadata.get("tachiyomi.extension.class"):
             raise ValueError("Missing source entry point")
         with zipfile.ZipFile(apk) as archive:
