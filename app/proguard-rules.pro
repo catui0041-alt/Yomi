@@ -25,6 +25,8 @@
 -keep class androidx.tracing.** { *; }
 
 # The unshrunk test APK delegates shared runtime libraries to the app. R8
-# inlines or removes Kotlin stdlib entry points that the test harness calls
-# directly (the first failure was kotlin.LazyKt), so keep the stdlib intact.
+# inlines or removes Kotlin and coroutines entry points that the test harness
+# calls directly (kotlin.LazyKt, then BuildersKt and JobKt), so keep both
+# libraries intact in the release app.
 -keep class kotlin.** { *; }
+-keep class kotlinx.coroutines.** { *; }
