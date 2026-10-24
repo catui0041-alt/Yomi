@@ -30,3 +30,15 @@
 # libraries intact in the release app.
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
+
+# The instrumentation suite opens a real Room database and calls
+# Room.databaseBuilder directly. Yomi's own init call is inlined by R8, so the
+# facade and base class disappear from the release app even though the test APK
+# still resolves them by name.
+-keep class androidx.room.Room { *; }
+-keep class androidx.room.RoomDatabase { *; }
+-keep class androidx.room.RoomDatabaseKt { *; }
+
+# Compose's test rule looks this dispatcher policy up by name while waiting for
+# idle. The app never references it, so R8 drops it from the release build.
+-keep class androidx.compose.ui.platform.InfiniteAnimationPolicy { *; }
