@@ -99,13 +99,14 @@ class DemoSource(private val context: Context) : Source {
         fun contract(): SChapter = SChapter(url = url, name = name, number = number)
     }
 
-    private companion object {
+    companion object {
         const val ID = "guide"
-        const val TITLE_URL = "yomi-field-guide"
-        const val PAGE_COUNT = 12
-        val LOCK = Any()
 
-        val GUIDE_CHAPTERS = listOf(
+        private const val TITLE_URL = "yomi-field-guide"
+        private const val PAGE_COUNT = 12
+        private val LOCK = Any()
+
+        private val GUIDE_CHAPTERS = listOf(
             GuideChapter("$TITLE_URL/start", "١ — البداية", 1f, 1, 6),
             GuideChapter("$TITLE_URL/reading", "٢ — أثناء القراءة", 2f, 7, 12),
         )
