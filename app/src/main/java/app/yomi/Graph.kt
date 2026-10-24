@@ -3,6 +3,7 @@ package app.yomi
 import android.content.Context
 import androidx.room.Room
 import app.yomi.data.LibraryRepository
+import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.source.SourceRegistry
 import app.yomi.source.local.LocalSource
@@ -19,6 +20,7 @@ object Graph {
     private var database: YomiDatabase? = null
     private var localSource: LocalSource? = null
     private var registry: SourceRegistry? = null
+    private var readerSettingsStore: ReaderSettingsStore? = null
 
     val library: LibraryRepository
         get() {
@@ -35,9 +37,14 @@ object Graph {
         val local = LocalSource(appContext)
         localSource = local
         registry = SourceRegistry(listOf(local))
+        // Read before the first frame: a saved RTL chapter must not flash LTR.
+        readerSettingsStore = ReaderSettingsStore(appContext)
     }
 
     fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
 
     fun sources(): SourceRegistry = requireNotNull(registry) { "Graph not initialised" }
+
+    val readerSettings: ReaderSettingsStore
+        get() = requireNotNull(readerSettingsStore) { "Graph not initialised" }
 }

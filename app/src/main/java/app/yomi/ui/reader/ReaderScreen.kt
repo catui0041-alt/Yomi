@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,24 +29,32 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewStream
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,31 +62,45 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
+import app.yomi.data.ReaderBackground
+import app.yomi.data.ReaderSettings
+import app.yomi.data.ReaderSettingsStore
+import app.yomi.data.ReadingDirection
+import app.yomi.data.selectDirection
+import app.yomi.data.toggleDirection
 import app.yomi.design.YIconButton
 import app.yomi.design.YRadius
+import app.yomi.design.YRule
 import app.yomi.design.YSpace
 import app.yomi.source.SChapter
 import app.yomi.source.SPage
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The reader.
  *
- * Two layouts, one source of truth: [vertical] chooses how pages are laid out, and
- * nothing else in the screen changes with it. Chrome hides on tap because a page of
- * art is the content — the controls are guests.
+ * One source of truth for layout: [ReaderSettings.direction] decides vertical vs
+ * horizontal, LTR vs RTL, and — with [ReaderSettings.twoPagesInLandscape] — whether
+ * landscape pairs pages. Nothing else in the screen changes with it.
  *
- * Progress is written as the user moves, and a chapter is marked read only when the
- * last page is actually reached. Closing at page 3 of 40 must not claim completion.
+ * Progress is written as the user moves; a chapter is marked read only when its
+ * last page is actually visible. In paired mode the spread's *last* page is the
+ * recorded one, otherwise the final spread would never complete the chapter.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(
     mangaId: Long,
@@ -83,14 +108,16 @@ fun ReaderScreen(
     onBack: () -> Unit,
     onOpenChapter: (String) -> Unit = {},
 ) {
+    val settings by Graph.readerSettings.settings.collectAsState()
+
     var manga by remember { mutableStateOf<MangaEntity?>(null) }
     var chapter by remember { mutableStateOf<ChapterEntity?>(null) }
     var chapters by remember { mutableStateOf<List<ChapterEntity>>(emptyList()) }
     var pages by remember { mutableStateOf<List<SPage>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    var vertical by rememberSaveable { mutableStateOf(true) }
     var chrome by remember { mutableStateOf(true) }
+    var sheet by remember { mutableStateOf<ReaderSheet?>(null) }
 
     LaunchedEffect(mangaId, chapterUrl) {
         error = null
@@ -137,24 +164,57 @@ fun ReaderScreen(
     }
 
     val pageList = pages.orEmpty()
-    val pagerState = rememberPagerState(pageCount = { pageList.size.coerceAtLeast(1) })
+
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val paired = settings.twoPagesInLandscape &&
+        landscape &&
+        settings.horizontal &&
+        pageList.size > 1
+    val spreadList = remember(pageList.size, paired) {
+        if (paired) spreads(pageList.size) else emptyList()
+    }
+
+    val pagerState = rememberPagerState(pageCount = {
+        if (paired) spreadList.size.coerceAtLeast(1) else pageList.size.coerceAtLeast(1)
+    })
     val listState = rememberLazyListState()
 
-    val position = if (vertical) listState.firstVisibleItemIndex else pagerState.currentPage
+    // What the progress bar and the database call "the current page".
+    val position = when {
+        !settings.horizontal -> listState.firstVisibleItemIndex
+        paired -> spreadList.getOrNull(pagerState.currentPage)?.last ?: 0
+        else -> pagerState.currentPage
+    }.coerceIn(0, pageList.lastIndex.coerceAtLeast(0))
+
+    var pendingPage by remember(chapterUrl) { mutableStateOf<Int?>(null) }
+    var ready by remember(chapterUrl) { mutableStateOf(false) }
 
     // The title screen promises "resume at page 12"; opening at page 1 would break
     // that promise and then overwrite the saved position with 0.
-    var restored by remember(chapterUrl) { mutableStateOf(false) }
     LaunchedEffect(pageList.size, chapter?.url) {
-        val saved = chapter?.lastPageRead ?: return@LaunchedEffect
-        if (pageList.isEmpty() || restored) return@LaunchedEffect
-        val start = saved.coerceIn(0, pageList.lastIndex)
-        if (vertical) listState.scrollToItem(start) else pagerState.scrollToPage(start)
-        restored = true
+        if (pageList.isEmpty() || ready) return@LaunchedEffect
+        pendingPage = (chapter?.lastPageRead ?: 0).coerceIn(0, pageList.lastIndex)
     }
 
-    LaunchedEffect(position, pageList.size, chapterUrl, restored) {
-        if (pageList.isNotEmpty() && restored) {
+    // One jump routine for restore, direction changes, and layout changes, so the
+    // three paths cannot drift apart.
+    LaunchedEffect(pendingPage, paired, pageList.size, settings.horizontal) {
+        val target = pendingPage ?: return@LaunchedEffect
+        if (pageList.isEmpty()) return@LaunchedEffect
+        val page = target.coerceIn(0, pageList.lastIndex)
+
+        if (settings.horizontal) {
+            pagerState.scrollToPage(if (paired) spreadIndexForPage(page, spreadList) else page)
+        } else {
+            listState.scrollToItem(page)
+        }
+        pendingPage = null
+        ready = true
+    }
+
+    LaunchedEffect(position, ready, pendingPage, pageList.size) {
+        if (ready && pendingPage == null && pageList.isNotEmpty()) {
             Graph.library.recordRead(
                 mangaId = mangaId,
                 chapterUrl = chapterUrl,
@@ -164,27 +224,40 @@ fun ReaderScreen(
         }
     }
 
+    // Keep the next few pages warm so turning a page is not a blank rectangle.
+    val context = LocalContext.current
+    LaunchedEffect(position, pageList.size, paired) {
+        if (pageList.isEmpty()) return@LaunchedEffect
+        val last = (position + PREFETCH_AHEAD).coerceAtMost(pageList.lastIndex)
+        for (index in (position + 1)..last) {
+            pageList.getOrNull(index)?.let { page ->
+                context.imageLoader.enqueue(
+                    ImageRequest.Builder(context).data(page.url).build(),
+                )
+            }
+        }
+    }
+
     val nextChapter = chapter?.let { current ->
         val index = chapters.indexOfFirst { it.url == current.url }
         if (index >= 0) chapters.getOrNull(index + 1) else null
     }
 
-    // Switching layout must keep the reader's place, otherwise the mode toggle
-    // silently throws the user back to page one.
-    val scope = rememberCoroutineScope()
-    val toggleLayout = {
-        if (vertical) {
-            val target = pagerState.currentPage
-            scope.launch { listState.scrollToItem(target) }
-            vertical = false
-        } else {
-            val target = position
-            scope.launch { pagerState.scrollToPage(target) }
-            vertical = true
+    val jumpTo = { target: Int ->
+        pendingPage = target.coerceIn(0, pageList.lastIndex.coerceAtLeast(0))
+    }
+    val toggleDirection = {
+        if (pageList.isNotEmpty()) jumpTo(position)
+        Graph.readerSettings.update { it.toggleDirection() }
+    }
+    val selectDirection = { next: ReadingDirection ->
+        if (next != settings.direction) {
+            if (pageList.isNotEmpty()) jumpTo(position)
+            Graph.readerSettings.update { it.selectDirection(next) }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(settings.background.surface())) {
         val contentModifier = Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { chrome = !chrome } }
@@ -197,7 +270,10 @@ fun ReaderScreen(
                 onAction = onBack,
             )
 
-            pages == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            pages == null -> Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
 
@@ -208,12 +284,33 @@ fun ReaderScreen(
                 onAction = onBack,
             )
 
-            vertical -> LazyColumn(state = listState, modifier = contentModifier) {
+            settings.horizontal -> HorizontalPager(
+                state = pagerState,
+                modifier = contentModifier,
+                reverseLayout = settings.rightToLeft,
+            ) { index ->
+                if (paired) {
+                    SpreadPage(
+                        spread = spreadList.getOrNull(index),
+                        pages = pageList,
+                        rightToLeft = settings.rightToLeft,
+                    )
+                } else {
+                    PageImage(
+                        page = pageList.getOrNull(index),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            else -> LazyColumn(
+                state = listState,
+                modifier = contentModifier,
+                verticalArrangement = Arrangement.spacedBy(settings.pageGapDp.dp),
+            ) {
                 items(pageList, key = { it.index }) { page ->
-                    AsyncImage(
-                        model = page.url,
-                        contentDescription = "Page ${page.index + 1}",
-                        contentScale = ContentScale.FillWidth,
+                    PageImage(
+                        page = page,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -226,17 +323,6 @@ fun ReaderScreen(
                             )
                         }
                     }
-                }
-            }
-
-            else -> HorizontalPager(state = pagerState, modifier = contentModifier) { index ->
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    AsyncImage(
-                        model = pageList.getOrNull(index)?.url,
-                        contentDescription = "Page ${index + 1}",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
             }
         }
@@ -255,7 +341,12 @@ fun ReaderScreen(
                     .padding(horizontal = YSpace.sm, vertical = YSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                YIconButton(icon = Icons.Rounded.Close, label = "Close", onClick = onBack, tint = Color.White)
+                YIconButton(
+                    icon = Icons.Rounded.Close,
+                    label = "Close",
+                    onClick = onBack,
+                    tint = Color.White,
+                )
                 Spacer(Modifier.width(YSpace.sm))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -274,9 +365,9 @@ fun ReaderScreen(
                     )
                 }
                 YIconButton(
-                    icon = if (vertical) Icons.Rounded.ViewCarousel else Icons.Rounded.ViewStream,
-                    label = if (vertical) "Horizontal reading" else "Vertical reading",
-                    onClick = toggleLayout,
+                    icon = if (settings.horizontal) Icons.Rounded.ViewStream else Icons.Rounded.ViewCarousel,
+                    label = if (settings.horizontal) "Vertical reading" else "Horizontal reading",
+                    onClick = toggleDirection,
                     tint = Color.White,
                 )
             }
@@ -293,7 +384,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.78f))
                     .navigationBarsPadding()
-                    .padding(horizontal = YSpace.lg, vertical = YSpace.sm),
+                    .padding(horizontal = YSpace.md, vertical = YSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -302,16 +393,107 @@ fun ReaderScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.8f),
                 )
-                if (nextChapter != null) {
-                    ReaderButton(
-                        label = "Next chapter",
-                        trailingIcon = true,
-                        onClick = { onOpenChapter(nextChapter.url) },
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    YIconButton(
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        label = "Chapters",
+                        onClick = { sheet = ReaderSheet.Chapters },
+                        tint = Color.White,
                     )
+                    YIconButton(
+                        icon = Icons.Rounded.Tune,
+                        label = "Display settings",
+                        onClick = { sheet = ReaderSheet.Display },
+                        tint = Color.White,
+                    )
+                    if (nextChapter != null) {
+                        YIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                            label = "Next chapter",
+                            onClick = { onOpenChapter(nextChapter.url) },
+                            tint = Color.White,
+                        )
+                    }
                 }
             }
         }
     }
+
+    if (sheet != null) {
+        ModalBottomSheet(
+            onDismissRequest = { sheet = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            when (sheet) {
+                ReaderSheet.Chapters -> ChaptersSheet(
+                    chapters = chapters,
+                    currentUrl = chapterUrl,
+                    onPick = { url ->
+                        sheet = null
+                        onOpenChapter(url)
+                    },
+                )
+
+                ReaderSheet.Display -> DisplaySheet(
+                    settings = settings,
+                    onDirection = selectDirection,
+                    onTwoPages = { enabled ->
+                        if (pageList.isNotEmpty()) jumpTo(position)
+                        Graph.readerSettings.update { it.copy(twoPagesInLandscape = enabled) }
+                    },
+                    onGap = { gap ->
+                        Graph.readerSettings.update { it.copy(pageGapDp = gap) }
+                    },
+                    onBackground = { background ->
+                        Graph.readerSettings.update { it.copy(background = background) }
+                    },
+                )
+
+                null -> Unit
+            }
+        }
+    }
+}
+
+private const val PREFETCH_AHEAD = 3
+
+private enum class ReaderSheet { Chapters, Display }
+
+@Composable
+private fun SpreadPage(
+    spread: Spread?,
+    pages: List<SPage>,
+    rightToLeft: Boolean,
+) {
+    if (spread == null) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+    if (spread.size == 1) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            PageImage(page = pages.getOrNull(spread.first), modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
+    Row(modifier = Modifier.fillMaxSize()) {
+        displayOrder(spread, rightToLeft).forEach { index ->
+            PageImage(
+                page = pages.getOrNull(index),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PageImage(page: SPage?, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = page?.url,
+        contentDescription = page?.let { "Page ${it.index + 1}" },
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -321,7 +503,10 @@ private fun ReaderMessage(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             modifier = Modifier.padding(YSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -372,4 +557,277 @@ private fun ReaderButton(
             Text(text = label, style = MaterialTheme.typography.labelLarge, color = Color.White)
         }
     }
+}
+
+@Composable
+private fun ChaptersSheet(
+    chapters: List<ChapterEntity>,
+    currentUrl: String,
+    onPick: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = YSpace.xl)) {
+        Text(
+            text = "Chapters",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = YSpace.gutter),
+        )
+        Text(
+            text = "${chapters.size} in this title",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = YSpace.gutter),
+        )
+        Spacer(Modifier.height(YSpace.md))
+        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)) {
+            items(chapters, key = { it.url }) { item ->
+                val current = item.url == currentUrl
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(item.url) }
+                        .padding(horizontal = YSpace.gutter, vertical = YSpace.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (current) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        when {
+                            current -> Text(
+                                text = "Now reading",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+
+                            !item.read && item.lastPageRead > 0 -> Text(
+                                text = "Resume at page ${item.lastPageRead + 1}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (item.read) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Read",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                YRule(modifier = Modifier.padding(start = YSpace.gutter))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisplaySheet(
+    settings: ReaderSettings,
+    onDirection: (ReadingDirection) -> Unit,
+    onTwoPages: (Boolean) -> Unit,
+    onGap: (Int) -> Unit,
+    onBackground: (ReaderBackground) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = YSpace.gutter)
+            .padding(bottom = YSpace.xxl),
+    ) {
+        Text(text = "Display", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(YSpace.xs))
+        Text(
+            text = "Applies to every chapter on this device.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(YSpace.lg))
+        Text(text = "Reading direction", style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(YSpace.sm))
+        DirectionOption(
+            title = "Vertical",
+            supporting = "Webtoon: one long scroll",
+            selected = settings.direction == ReadingDirection.Vertical,
+            onClick = { onDirection(ReadingDirection.Vertical) },
+        )
+        DirectionOption(
+            title = "Left to right",
+            supporting = "Pages turn left to right",
+            selected = settings.direction == ReadingDirection.LeftToRight,
+            onClick = { onDirection(ReadingDirection.LeftToRight) },
+        )
+        DirectionOption(
+            title = "Right to left",
+            supporting = "Manga: pages turn right to left",
+            selected = settings.direction == ReadingDirection.RightToLeft,
+            onClick = { onDirection(ReadingDirection.RightToLeft) },
+        )
+
+        Spacer(Modifier.height(YSpace.lg))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "Two pages", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "Side by side in landscape",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.twoPagesInLandscape,
+                onCheckedChange = onTwoPages,
+            )
+        }
+
+        Spacer(Modifier.height(YSpace.lg))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Page gap",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${settings.pageGapDp} dp",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = settings.pageGapDp.toFloat(),
+            onValueChange = { onGap(it.roundToInt()) },
+            valueRange = 0f..ReaderSettingsStore.MAX_PAGE_GAP_DP.toFloat(),
+        )
+        Text(
+            text = "Between vertical pages",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(YSpace.lg))
+        Text(text = "Background", style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(YSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(YSpace.lg)) {
+            ReaderBackground.entries.forEach { tone ->
+                BackgroundSwatch(
+                    background = tone,
+                    selected = settings.background == tone,
+                    onClick = { onBackground(tone) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectionOption(
+    title: String,
+    supporting: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(YRadius.control))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = YSpace.md, vertical = YSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Selected",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackgroundSwatch(
+    background: ReaderBackground,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(YRadius.control))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(YSpace.xs),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(background.surface())
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    },
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = if (background == ReaderBackground.Paper) Color.Black else Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(YSpace.xs))
+        Text(text = background.label(), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun ReaderBackground.surface(): Color = when (this) {
+    ReaderBackground.Black -> Color.Black
+    ReaderBackground.Ink -> Color(0xFF0B0C0F)
+    ReaderBackground.Paper -> Color(0xFFF4F1EA)
+}
+
+private fun ReaderBackground.label(): String = when (this) {
+    ReaderBackground.Black -> "Black"
+    ReaderBackground.Ink -> "Ink"
+    ReaderBackground.Paper -> "Paper"
 }
