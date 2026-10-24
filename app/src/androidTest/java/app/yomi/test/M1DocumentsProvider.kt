@@ -86,7 +86,7 @@ class M1DocumentsProvider : DocumentsProvider() {
                 Root.COLUMN_MIME_TYPES -> "*/*"
                 else -> null
             }
-        }.toTypedArray())
+        }.toTypedArray<Any?>())
     }
 
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
@@ -135,7 +135,7 @@ class M1DocumentsProvider : DocumentsProvider() {
                     Document.COLUMN_FLAGS -> 0
                     else -> null
                 }
-            }.toTypedArray())
+            }.toTypedArray<Any?>())
         }
     }
 }

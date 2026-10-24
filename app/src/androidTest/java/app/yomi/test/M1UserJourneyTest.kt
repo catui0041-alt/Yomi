@@ -111,7 +111,7 @@ class M1UserJourneyTest {
 
     private fun text(id: Int, vararg args: Any): String {
         val config = Configuration(context.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag(locale))
+            setLocale(Locale.forLanguageTag(this@M1UserJourneyTest.locale))
         }
         return context.createConfigurationContext(config).getString(id, *args)
     }
