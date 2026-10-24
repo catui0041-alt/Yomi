@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 import zipfile
 
 
@@ -47,7 +46,6 @@ def main():
     apksigner = sdk / "build-tools/37.0.0/apksigner"
     aapt2 = sdk / "build-tools/37.0.0/aapt2"
     apkanalyzer = shutil.which("apkanalyzer") or str(next(sdk.glob("cmdline-tools/*/bin/apkanalyzer")))
-    android = "{http://schemas.android.com/apk/res/android}"
     reports = []
     for fixture in lock["extensions"]:
         apk = download(fixture, downloads)
@@ -66,16 +64,26 @@ def main():
         if pinned is not None and certificates[0] != pinned:
             raise ValueError(f"{fixture['key']}: certificate mismatch")
 
+        # Keep the analyzer's XML as evidence, but parse identity from badging:
+        # analyzer output can contain unescaped '&' in labels and is not XML.
         manifest = command(apkanalyzer, "manifest", "print", str(apk))
         (output / f"{fixture['key']}-manifest.xml").write_text(manifest)
-        root = ET.fromstring(manifest)
-        if root.get("package") != fixture["packageName"]:
+        badging = command(str(aapt2), "dump", "badging", str(apk))
+        (output / f"{fixture['key']}-badging.txt").write_text(badging)
+        package = re.search(
+            r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",
+            badging,
+            re.MULTILINE,
+        )
+        if package is None:
+            raise ValueError("Missing package identity in badging")
+        if package.group(1) != fixture["packageName"]:
             raise ValueError("Package identity mismatch")
-        if root.get(android + "versionName") != fixture["versionName"]:
+        if package.group(3) != fixture["versionName"]:
             raise ValueError("Version name mismatch")
-        if int(root.get(android + "versionCode")) != fixture["versionCode"]:
+        if package.group(2) != str(fixture["versionCode"]):
             raise ValueError("Version code mismatch")
-        features = [node.get(android + "name") for node in root.findall("uses-feature")]
+        features = re.findall(r"^\s*uses-feature: name='([^']+)'", badging, re.MULTILINE)
         if "tachiyomi.extension" not in features:
             raise ValueError("Missing extension feature")
         # apkanalyzer prints float-typed values as raw IEEE-754 bits
@@ -122,7 +130,7 @@ def main():
             "certificateSha256": certificates[0],
             "certificatePreviouslyPinned": pinned is not None,
             "metadata": metadata,
-            "permissions": [node.get(android + "name") for node in root.findall("uses-permission")],
+            "permissions": re.findall(r"^\s*uses-permission: name='([^']+)'", badging, re.MULTILINE),
             "keiSourceClass": kei_source,
             "inventory": "PASS",
             "runtime": "NOT_RUN",
