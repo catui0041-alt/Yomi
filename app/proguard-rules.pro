@@ -23,3 +23,8 @@
 # through core-ktx, but R8 removes it as unused; keep it so the release UI
 # tests can start. This does not enable tracing in Yomi itself.
 -keep class androidx.tracing.** { *; }
+
+# The unshrunk test APK delegates shared runtime libraries to the app. R8
+# inlines or removes Kotlin stdlib entry points that the test harness calls
+# directly (the first failure was kotlin.LazyKt), so keep the stdlib intact.
+-keep class kotlin.** { *; }
