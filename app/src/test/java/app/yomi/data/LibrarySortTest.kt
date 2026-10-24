@@ -61,4 +61,31 @@ class LibrarySortTest {
 
         assertEquals(listOf("Another", "Same"), sorted.map { it.title })
     }
+
+    @Test
+    fun `a blank search leaves the shelf unchanged`() {
+        assertEquals(shelf, searchLibrary(shelf, "   "))
+    }
+
+    @Test
+    fun `search matches title or author ignoring case`() {
+        val decorated = listOf(
+            manga(id = 1, title = "Solo Leveling").copy(author = "Chugong"),
+            manga(id = 2, title = "One Piece").copy(author = "Oda"),
+        )
+
+        assertEquals(listOf(1L), searchLibrary(decorated, "solo").map { it.id })
+        assertEquals(listOf(2L), searchLibrary(decorated, "oda").map { it.id })
+    }
+
+    @Test
+    fun `search trims the query and never matches a missing author`() {
+        val decorated = listOf(
+            manga(id = 1, title = "Alpha").copy(author = null),
+            manga(id = 2, title = "Beta").copy(author = "Writer"),
+        )
+
+        assertEquals(listOf(2L), searchLibrary(decorated, "  writer  ").map { it.id })
+        assertEquals(emptyList<Long>(), searchLibrary(decorated, "nobody").map { it.id })
+    }
 }

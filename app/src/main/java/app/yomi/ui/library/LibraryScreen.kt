@@ -16,13 +16,16 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.yomi.Graph
 import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
+import app.yomi.data.searchLibrary
 import app.yomi.data.sortLibrary
 import app.yomi.design.YSpace
 import app.yomi.design.YSize
@@ -66,8 +70,12 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
     var report by remember { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.Title) }
     var sortMenu by remember { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
 
-    val ordered = remember(titles, sort) { sortLibrary(titles, sort) }
+    val visible = remember(titles, sort, query) {
+        searchLibrary(sortLibrary(titles, sort), query)
+    }
 
     val scan: () -> Unit = {
         if (!busy) {
@@ -125,8 +133,16 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 YTopBar(
                     title = "Library",
-                    subtitle = subtitleFor(titles.size, busy),
+                    subtitle = subtitleFor(titles.size, visible.size, query, busy),
                     actions = {
+                        YIconButton(
+                            icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                            label = if (searchOpen) "Close search" else "Search library",
+                            onClick = {
+                                searchOpen = !searchOpen
+                                if (!searchOpen) query = ""
+                            },
+                        )
                         YIconButton(
                             icon = Icons.Rounded.FolderOpen,
                             label = "Choose shelf folder",
@@ -171,6 +187,27 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                 )
             }
 
+            if (searchOpen) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        placeholder = { Text("Search title or author") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = YSpace.gutter, vertical = YSpace.sm),
+                    )
+                }
+            }
+
             if (titles.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     YEmptyState(
@@ -182,8 +219,17 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                         onAction = scan,
                     )
                 }
+            } else if (visible.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    YEmptyState(
+                        title = "No matches",
+                        body = "No title or author matches \"${query.trim()}\".",
+                        actionLabel = "Clear search",
+                        onAction = { query = "" },
+                    )
+                }
             } else {
-                items(ordered, key = { it.id }) { manga ->
+                items(visible, key = { it.id }) { manga ->
                     MangaCard(
                         title = manga.title,
                         coverUrl = manga.coverUrl,
@@ -209,9 +255,10 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
     }
 }
 
-private fun subtitleFor(count: Int, busy: Boolean): String = when {
+private fun subtitleFor(count: Int, visible: Int, query: String, busy: Boolean): String = when {
     busy -> "Scanning the shelf…"
     count == 0 -> "No titles"
+    query.isNotBlank() -> "$visible of $count titles"
     count == 1 -> "1 title"
     else -> "$count titles"
 }

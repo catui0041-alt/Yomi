@@ -113,14 +113,22 @@ object BackupCodec {
                 }
             })
         }
-        return JSON.encodeToString(JsonElement.serializer(), root)
+        return JSON.encodeToString(JsonElement.serializer(), root).also { text ->
+            if (text.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
+                throw BackupException(
+                    "The backup would be larger than ${MAX_BYTES / (1024 * 1024)} MB; " +
+                        "this version cannot export it.",
+                )
+            }
+        }
     }
 
     fun decode(text: String): BackupSnapshot {
-        if (text.length > MAX_BYTES) {
+        val body = text.removePrefix("\uFEFF")
+        if (body.length > MAX_BYTES) {
             throw BackupException("The backup is larger than ${MAX_BYTES / (1024 * 1024)} MB.")
         }
-        val root = runCatching { JSON.parseToJsonElement(text) }
+        val root = runCatching { JSON.parseToJsonElement(body) }
             .getOrElse { throw BackupException("This file is not valid JSON.") }
         val obj = root as? JsonObject
             ?: throw BackupException("This file is not a Yomi backup.")
@@ -365,7 +373,9 @@ object BackupIO {
 class BackupStore(private val resolver: android.content.ContentResolver) {
 
     fun write(uri: android.net.Uri, text: String) {
-        val stream = resolver.openOutputStream(uri, "wt")
+        // "wt" truncates, which is what an export needs. A provider that refuses
+        // the mode gets a plain "w" fallback rather than a failed backup.
+        val stream = resolver.openOutputStream(uri, "wt") ?: resolver.openOutputStream(uri)
             ?: throw BackupException("The backup file could not be opened for writing.")
         stream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
     }

@@ -26,3 +26,19 @@ fun sortLibrary(items: List<MangaEntity>, sort: LibrarySort): List<MangaEntity> 
 
 private val TITLE_ORDER: Comparator<MangaEntity> =
     compareBy(String.CASE_INSENSITIVE_ORDER) { manga -> manga.title }
+
+/**
+ * Narrows the visible shelf without touching the database.
+ *
+ * Search is about recognition, not query syntax: title and author, case-insensitive,
+ * with the same trim a person expects from a search box. A blank query is not a
+ * filter, so opening and closing search never changes the shelf.
+ */
+fun searchLibrary(items: List<MangaEntity>, query: String): List<MangaEntity> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return items
+    return items.filter { manga ->
+        manga.title.contains(needle, ignoreCase = true) ||
+            manga.author?.contains(needle, ignoreCase = true) == true
+    }
+}
