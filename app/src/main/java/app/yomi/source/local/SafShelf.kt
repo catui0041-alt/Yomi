@@ -40,7 +40,7 @@ internal class SafShelf(private val context: Context) {
     fun titles(tree: Uri): List<SManga> {
         val folders = children(tree, DocumentsContract.getTreeDocumentId(tree))
             .filter { it.isDir }
-            .sortedWith(compareBy<Node>(NaturalOrder) { it.name })
+            .sortedWith(compareBy(NaturalOrder) { node: Node -> node.name })
 
         return folders.mapIndexed { index, folder ->
             SManga(
@@ -58,13 +58,13 @@ internal class SafShelf(private val context: Context) {
     private fun cover(tree: Uri, folder: Node): String? =
         children(tree, folder.id)
             .filter { it.isImage }
-            .minWithOrNull(compareBy<Node>(NaturalOrder) { it.name })
+            .minWithOrNull(compareBy(NaturalOrder) { node: Node -> node.name })
             ?.let { documentUri(tree, it.id).toString() }
 
     fun chapters(tree: Uri, manga: SManga): List<SChapter> =
         children(tree, manga.url)
             .filter { it.isDir || it.isArchive }
-            .sortedWith(compareBy<Node>(NaturalOrder) { it.name })
+            .sortedWith(compareBy(NaturalOrder) { node: Node -> node.name })
             .mapIndexed { index, node ->
                 SChapter(
                     url = node.id,
@@ -80,7 +80,7 @@ internal class SafShelf(private val context: Context) {
         val uris = when {
             node.isDir -> children(tree, node.id)
                 .filter { it.isImage }
-                .sortedWith(compareBy<Node>(NaturalOrder) { it.name })
+                .sortedWith(compareBy(NaturalOrder) { node: Node -> node.name })
                 .map { documentUri(tree, it.id) }
 
             node.isArchive -> extracted(tree, node)

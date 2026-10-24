@@ -82,7 +82,7 @@ class LocalSource(
         shelf().listFiles()
             .orEmpty()
             .filter { it.isDirectory }
-            .sortedWith(compareBy<File>(NaturalOrder) { it.name })
+            .sortedWith(compareBy(NaturalOrder) { file: File -> file.name })
             .map { dir ->
                 SManga(
                     url = dir.name,
@@ -98,7 +98,7 @@ class LocalSource(
         return dir.listFiles()
             .orEmpty()
             .filter { it.isChapter() }
-            .sortedWith(compareBy<File>(NaturalOrder) { it.name })
+            .sortedWith(compareBy(NaturalOrder) { file: File -> file.name })
             .mapIndexed { index, entry ->
                 SChapter(
                     // The chapter carries its title folder, so pages() can resolve it

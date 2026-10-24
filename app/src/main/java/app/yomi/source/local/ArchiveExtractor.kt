@@ -23,7 +23,7 @@ internal object ArchiveExtractor {
         dir.listFiles()
             .orEmpty()
             .filter { it.isFile && it.extension.lowercase() in IMAGE_EXTENSIONS }
-            .sortedWith(compareBy<File>(NaturalOrder) { it.name })
+            .sortedWith(compareBy(NaturalOrder) { file: File -> file.name })
 
     /** Extracts [archive] into [target], replacing stale contents. */
     fun extract(archive: File, target: File): List<File> =
