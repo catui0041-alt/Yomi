@@ -1,6 +1,13 @@
 name: Mihon compatibility
 
 on:
+  # The integration token cannot dispatch workflows; run the inventory whenever
+  # its fixtures, script or workflow changes instead of requiring a manual run.
+  push:
+    paths:
+      - "compatibility/**"
+      - "tools/ci_extension_inventory.py"
+      - ".github/workflows/compatibility.yml"
   workflow_dispatch:
 
 permissions:
