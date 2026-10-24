@@ -108,7 +108,14 @@ def main():
         (output / f"{fixture['key']}-dex.txt").write_text(defined)
         references = command(apkanalyzer, "dex", "packages", str(apk))
         (output / f"{fixture['key']}-dex-references.txt").write_text(references)
-        abi = command(apkanalyzer, "dex", "code", "--class", "keiyoushi.source.KeiSource", str(apk))
+        # R8 may rename KeiSource in a release APK; a missing name is evidence
+        # about obfuscation, not a failure of the package/signature inventory.
+        try:
+            abi = command(apkanalyzer, "dex", "code", "--class", "keiyoushi.source.KeiSource", str(apk))
+            kei_source = "PRESENT"
+        except subprocess.CalledProcessError:
+            abi = "keiyoushi.source.KeiSource not present under that name (likely R8-renamed)\n"
+            kei_source = "RENAMED_OR_ABSENT"
         (output / f"{fixture['key']}-keisource.txt").write_text(abi)
         report = {
             **fixture,
@@ -116,6 +123,7 @@ def main():
             "certificatePreviouslyPinned": pinned is not None,
             "metadata": metadata,
             "permissions": [node.get(android + "name") for node in root.findall("uses-permission")],
+            "keiSourceClass": kei_source,
             "inventory": "PASS",
             "runtime": "NOT_RUN",
         }
