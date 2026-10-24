@@ -41,6 +41,8 @@ class LibraryRepository(
                 addedAt = existing?.addedAt ?: manga.addedAt,
                 lastReadAt = maxOf(existing?.lastReadAt ?: 0L, manga.lastReadAt),
                 inLibrary = manga.inLibrary || existing?.inLibrary == true,
+                // A rescan carries no favorite flag; the reader's choice wins.
+                favorite = manga.favorite || existing?.favorite == true,
                 coverUrl = manga.coverUrl ?: existing?.coverUrl,
                 author = manga.author ?: existing?.author,
                 description = manga.description ?: existing?.description,

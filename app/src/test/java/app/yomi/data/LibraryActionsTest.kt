@@ -45,6 +45,27 @@ class LibraryActionsTest {
     }
 
     @Test
+    fun `a rescan keeps the favorite flag`() = runBlocking {
+        seed()
+        repo.setFavorite(1, true)
+
+        repo.saveManga(
+            MangaEntity(
+                id = 1,
+                sourceId = "local",
+                url = "Alpha",
+                title = "Alpha",
+                coverUrl = null,
+                author = null,
+                description = null,
+                inLibrary = true,
+            ),
+        )
+
+        assertTrue(requireNotNull(dao.manga(1)).favorite)
+    }
+
+    @Test
     fun `marking a chapter read completes it at the reported page count`() = runBlocking {
         seed()
 
