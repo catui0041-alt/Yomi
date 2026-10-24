@@ -61,6 +61,7 @@ import app.yomi.design.YTopBar
 import app.yomi.source.SManga
 import app.yomi.source.mangaId
 import app.yomi.ui.common.openGuide
+import app.yomi.ui.common.sourceBadge
 import app.yomi.ui.common.sourceLabel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -326,7 +327,7 @@ private fun SourceCard() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                YBadge(text = stringResource(R.string.badge_local), accent = true)
+                YBadge(text = sourceBadge(source.id), accent = true)
             }
         }
         Spacer(Modifier.height(YSpace.sm))
