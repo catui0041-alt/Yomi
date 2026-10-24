@@ -22,6 +22,9 @@ GitHub Actions secrets لهذا المستودع:
 | `YOMI_KEY_ALIAS` | اسم المفتاح داخل الـkeystore |
 | `YOMI_KEY_PASSWORD` | كلمة سر المفتاح |
 
+الـkeystore من نوع PKCS12، لذا كلمتا الـstore والمفتاح متطابقتان بالضرورة؛
+غياب أحدهما أو اختلافهما يفشل `packageRelease`.
+
 يُفكّ الـkeystore داخل runner مؤقتًا (`RUNNER_TEMP`)، ويُحذف في خطوة `always()`.
 كلمات السر تُمرّر كمتغيرات بيئة لخطوة Gradle فقط، ولا تُطبع في السجل.
 
@@ -39,6 +42,20 @@ GitHub Actions secrets لهذا المستودع:
    ```
 
    ولا ترفع الأثر `yomi-release-apk` إلا بعد نجاح التحقق.
+
+AGP 9 لا ينشئ اختبارات host لغير build type المختبر افتراضيًا. لذلك
+`gradle.properties` يضبط:
+
+```properties
+android.onlyEnableUnitTestForTheTestedBuildType=false
+```
+
+فتعمل `testReleaseUnitTest` بلا بناء APK debug.
+
+التحقق الفعلي: run
+[`40086932160`](https://github.com/PanditJi-9/yomi/actions/runs/40086932160)
+على `63e861e`، أثر بحجم **2,597,341 بايت (2.48 MiB)**، وشهادة V2 SHA-256
+`4be8d147371101beae7c2502b1d51a4630cc835339f530f6f6ab432324fab309`.
 
 لتنزيل الإصدار الموقّع:
 
