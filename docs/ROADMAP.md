@@ -4,6 +4,12 @@
 > [`docs/PLAN.md`](PLAN.md). المراحل P0–P2 أدناه سجل لما نُفّذ، أما P3–P5
 > فقد تجاوزها ترتيب الخطة الجديدة: الأساس ← الإضافات ← المكتبة ← العارض.
 > لا يُنفَّذ بند من P3–P5 قبل اعتماد `PLAN.md`.
+>
+> **M0-AUDIT Completed:** خط الأساس الحقيقي في [`BASELINE.md`](BASELINE.md)،
+> والاعتماديات في [`DEPENDENCIES.md`](DEPENDENCIES.md)، والقيود في
+> [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). التشغيل
+> [`40089925319`](https://github.com/PanditJi-9/yomi/actions/runs/40089925319)
+> على `2758a0e`: 60/60 اختبارًا، 0 إخفاق، بناء release موقّع ناجح.
 
 كل مرحلة تُغلق بمعيار قبول قابل للتحقق، لا بشعور «انتهت».
 

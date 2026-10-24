@@ -1,0 +1,94 @@
+# الاعتماديات والتراخيص — خط أساس M0
+
+> **تاريخ التدقيق:** 2026-10-24  
+> **نطاق الملف:** التبعيات المعلنة مباشرة في `gradle/libs.versions.toml` و
+> `app/build.gradle.kts`، وأدوات البناء المثبّتة. لا يشمل كل تبعية متعدية
+> بالضرورة؛ التبعيات المتعدية تبقى تحت رخصها الأصلية.
+
+## 1. قواعد الاعتماد
+
+1. لا تُضاف مكتبة قبل فحص رخصتها وتوافقها مع تطبيق مغلق المصدر.
+2. كل مكتبة جديدة تحتاج سطرًا في [`NOTICE.md`](../NOTICE.md) وسطرًا في
+   [`LICENSING.md`](LICENSING.md).
+3. لا يُنسخ كود أو أصول من Mihon أو Komikku أو MaxManager أو أي مشروع آخر.
+4. لا تُضاف مكتبة إضافات أو شبكة قبل اختبار الحاجة والترخيص وسياسة الأمان.
+5. تُثبَّت الإصدارات في `libs.versions.toml`؛ لا نطاقات مفتوحة.
+
+## 2. التبعيات وقت التشغيل (تُحزَم في APK)
+
+| المكوّن | الإحداثية | الإصدار | الرخصة | لماذا |
+|---|---|---|---|---|
+| AndroidX Core KTX | `androidx.core:core-ktx` | 1.17.0 | Apache-2.0 | واجهات Android/Kotlin |
+| AndroidX Lifecycle Runtime KTX | `androidx.lifecycle:lifecycle-runtime-ktx` | 2.9.4 | Apache-2.0 | دورة حياة Compose |
+| AndroidX Activity Compose | `androidx.activity:activity-compose` | 1.11.0 | Apache-2.0 | نقطة الدخول ونتائج SAF |
+| Compose BOM | `androidx.compose:compose-bom` | 2025.10.01 | Apache-2.0 | تثبيت إصدارات Compose |
+| Compose UI | `androidx.compose.ui:ui` | BOM | Apache-2.0 | واجهة |
+| Compose UI Graphics | `androidx.compose.ui:ui-graphics` | BOM | Apache-2.0 | رسم الشعار |
+| Compose Foundation | `androidx.compose.foundation:foundation` | BOM | Apache-2.0 | Lazy lists، الإيماءات |
+| Compose Material 3 | `androidx.compose.material3:material3` | BOM | Apache-2.0 | مكوّنات Material |
+| Material Icons Extended | `androidx.compose.material:material-icons-extended` | BOM | Apache-2.0 | أيقونات الواجهة (R8 يزيل غير المستخدم) |
+| Room Runtime | `androidx.room:room-runtime` | 2.7.0 | Apache-2.0 | قاعدة البيانات |
+| Room KTX | `androidx.room:room-ktx` | 2.7.0 | Apache-2.0 | Coroutines/Flow |
+| Coil Compose | `io.coil-kt:coil-compose` | 2.7.0 | Apache-2.0 | تحميل الصور والأغلفة |
+| Kotlinx Coroutines Android | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.10.2 | Apache-2.0 | العمل غير المتزامن |
+| Kotlinx Serialization JSON | `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.9.0 | Apache-2.0 | قراءة/كتابة JSON فقط، بلا Compose plugin |
+| Kotlin Standard Library | `org.jetbrains.kotlin:kotlin-stdlib` | 2.3.10 (متعدية) | Apache-2.0 | لغة Kotlin |
+
+## 3. أدوات البناء (لا تُوزَّع داخل APK)
+
+| المكوّن | الإصدار | الرخصة | ملاحظات |
+|---|---|---|---|
+| Gradle | 9.5.1 | Apache-2.0 | wrapper مثبّت |
+| Android Gradle Plugin | 9.2.0 | Apache-2.0 | plugin |
+| Kotlin Gradle Plugin / Compose Compiler | 2.3.10 | Apache-2.0 | plugin |
+| KSP | 2.3.10 | Apache-2.0 | plugin |
+| JDK | Temurin 17 في CI | GPLv2 + Classpath Exception | أداة بناء |
+
+## 4. الاختبارات فقط (لا تُوزَّع)
+
+| المكوّن | الإصدار | الرخصة | ملاحظات |
+|---|---|---|---|
+| JUnit 4 | 4.13.2 | Eclipse Public License 1.0 | اختبارات JVM |
+| Hamcrest Core | 1.3 (متعدية مع JUnit) | BSD 3-Clause | مطابقات اختبار |
+
+## 5. ما هو غير موجود عمدًا
+
+لا توجد في هذه النسخة:
+
+- `tachiyomix` / `extensions-lib` أو أي محمّل إضافات.
+- OkHttp / Retrofit / Ktor أو أي عميل HTTP.
+- WebView أو JS engine.
+- WorkManager أو إشعارات.
+- Hilt / Koin أو أي DI framework.
+- مكتبة تنقّل Compose.
+- مكتبة PDF/CBZ متخصصة؛ استخراج ZIP يستخدم `java.util.zip`.
+- Firebase / Analytics / Crashlytics أو أي إرسال تلقائي.
+
+هذا ليس نقصًا في التدقيق، بل حالة مقصودة: Yomi 0.6.0 لا يملك صلاحية
+`INTERNET` أصلًا.
+
+## 6. ملاحظات ترخيص مهمة
+
+- **Apache-2.0** تسمح بالتوزيع داخل تطبيق مغلق المصدر مع حفظ الإشعارات
+  والترخيص. التفاصيل في [`LICENSING.md`](LICENSING.md).
+- **EPL-1.0** الخاصة بـJUnit لا تؤثر على التوزيع لأن JUnit لا يدخل APK.
+- **GPLv2 + Classpath Exception** الخاصة بـOpenJDK/Temurin أداة بناء، وليست
+  مكتبة مرتبطة بالتطبيق.
+- لم يُعدَّل أي ملف من المكتبات المذكورة.
+- الشهادة العامة ورقم البصمة في [`SIGNING.md`](SIGNING.md)، وليستا اعتمادية.
+
+## 7. بوابة أي اعتماد جديد
+
+قبل إضافة أي تبعية:
+
+1. تحديد الإصدار بدقة في `libs.versions.toml`.
+2. قراءة رخصة المستودع/الـPOM لا الذاكرة.
+3. توثيق الرخصة والغرض في `NOTICE.md` و`LICENSING.md` وهذا الملف.
+4. بناء على CI وقراءة السجل، لا على الهاتف.
+5. إن كانت مكتبة إضافات/شبكة: إكمال ADR الأمان وسياسة الثقة أولًا.
+
+## 8. الحالة
+
+خط الأساس نظيف من ناحية التراخيص المباشرة: كل ما يُحزَم في APK هو
+Apache-2.0. لا توجد تبعية GPL/LGPL/AGPL مرتبطة بالتطبيق. هذا تقييم للتبعيات
+المعلنة مباشرة، وليس رأيًا قانونيًا.

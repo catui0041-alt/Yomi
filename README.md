@@ -153,6 +153,9 @@ app/src/main/
 ## التوثيق
 
 - [`docs/PLAN.md`](docs/PLAN.md) — الخطة الشاملة والترتيب الجديد: الأساس، الإضافات، المكتبة، العارض
+- [`docs/BASELINE.md`](docs/BASELINE.md) — خط أساس M0: ما هو موجود فعلًا وما لم يُثبت بعد
+- [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) — قائمة الاعتماديات وتراخيصها
+- [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) — المشكلات والقيود المعروفة
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — القرارات المعمارية ونظام الإضافات
 - [`docs/LICENSING.md`](docs/LICENSING.md) — تدقيق الرخص واستراتيجية المصدر المغلق
 - [`docs/SIGNING.md`](docs/SIGNING.md) — توقيع الإصدار وإدارة المفتاح
