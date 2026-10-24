@@ -26,10 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.Graph
-import app.yomi.data.MangaEntity
+import app.yomi.data.ContinueEntry
 import app.yomi.design.YEmptyState
 import app.yomi.design.YRadius
 import app.yomi.design.YRule
@@ -38,15 +39,16 @@ import app.yomi.design.YTopBar
 import coil.compose.AsyncImage
 
 /**
- * What was actually read, newest first.
- *
- * Ordered by `lastReadAt`, not by shelf membership: a title removed from the
- * library but still being read is still history, and pretending otherwise would
- * make "continue" lie.
+ * What was actually read, newest first, with the chapter that was open — not
+ * just the title. A history row that makes someone guess which chapter they
+ * stopped in is a log, not a way back into the story.
  */
 @Composable
-fun HistoryScreen(onOpen: (Long) -> Unit) {
-    val history by Graph.library.observeHistory().collectAsState(initial = emptyList())
+fun HistoryScreen(
+    onOpen: (Long) -> Unit,
+    onResume: (Long, String) -> Unit,
+) {
+    val history by Graph.library.observeContinue(50).collectAsState(initial = emptyList())
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -61,6 +63,7 @@ fun HistoryScreen(onOpen: (Long) -> Unit) {
         item {
             YTopBar(
                 title = "History",
+                horizontalPadding = 0.dp,
                 subtitle = when (history.size) {
                     0 -> "Nothing read yet"
                     1 -> "1 title"
@@ -73,13 +76,22 @@ fun HistoryScreen(onOpen: (Long) -> Unit) {
             item {
                 YEmptyState(
                     title = "No reading history yet",
-                    body = "Open a chapter and this page remembers where you stopped, " +
+                    body = "Open a chapter and this page remembers where you stopped — " +
                         "even for titles that are not in the library.",
                 )
             }
         } else {
-            items(history, key = { it.id }) { manga ->
-                HistoryRow(manga = manga, onClick = { onOpen(manga.id) })
+            items(history, key = { it.manga.id }) { entry ->
+                HistoryRow(
+                    entry = entry,
+                    onClick = {
+                        if (entry.chapterRead) {
+                            onOpen(entry.manga.id)
+                        } else {
+                            onResume(entry.manga.id, entry.chapterUrl)
+                        }
+                    },
+                )
                 YRule()
             }
         }
@@ -87,39 +99,61 @@ fun HistoryScreen(onOpen: (Long) -> Unit) {
 }
 
 @Composable
-private fun HistoryRow(manga: MangaEntity, onClick: () -> Unit) {
+private fun HistoryRow(entry: ContinueEntry, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = YSpace.sm),
+            .padding(vertical = YSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            model = manga.coverUrl,
-            contentDescription = null,
+            model = entry.manga.coverUrl,
+            contentDescription = entry.manga.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(width = 56.dp, height = 76.dp)
+                .size(width = 58.dp, height = 80.dp)
                 .clip(RoundedCornerShape(YRadius.control))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(scheme.surfaceVariant),
         )
         Spacer(Modifier.width(YSpace.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = manga.title,
+                text = entry.manga.title,
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = lastReadLabel(manga.lastReadAt),
+                text = entry.chapterName,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(YSpace.xs))
+            Text(
+                text = progressLabel(entry),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.primary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = lastReadLabel(entry.manga.lastReadAt),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
             )
         }
     }
+}
+
+private fun progressLabel(entry: ContinueEntry): String = when {
+    entry.chapterRead -> "Finished · open the title"
+    entry.totalPages > 0 -> "Page ${(entry.page + 1).coerceAtMost(entry.totalPages)} of ${entry.totalPages}"
+    else -> "In progress"
 }
 
 private fun lastReadLabel(then: Long): String {
@@ -131,4 +165,3 @@ private fun lastReadLabel(then: Long): String {
     ).toString()
     return "Last read $relative"
 }
-

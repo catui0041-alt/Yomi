@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,7 +39,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -115,17 +119,18 @@ fun YTopBar(
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    horizontalPadding: Dp = YSpace.gutter,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(YSize.topBar)
-                .padding(horizontal = YSpace.gutter),
+                .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
-                Box(modifier = Modifier.width(YSize.touchTarget - 12.dp)) { leading() }
+                Box(modifier = Modifier.width(YSize.touchTarget)) { leading() }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -205,6 +210,7 @@ fun YBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
             .padding(horizontal = YSpace.gutter, vertical = YSpace.sm),
     ) {
         BoxWithConstraints(
@@ -267,7 +273,7 @@ fun YEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(YSpace.gutter),
+            .padding(vertical = YSpace.gutter),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -281,20 +287,23 @@ fun YEmptyState(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(YSpace.xs))
         Text(
             text = body,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(YSpace.md))
             Row(
                 modifier = Modifier
+                    .defaultMinSize(minHeight = YSize.touchTarget)
                     .clip(RoundedCornerShape(YRadius.pill))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                    .clickable(onClick = onAction)
+                    .clickable(role = Role.Button, onClick = onAction)
                     .padding(horizontal = YSpace.lg, vertical = YSpace.sm),
             ) {
                 Text(
@@ -313,6 +322,7 @@ fun YCover(
     url: String?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    height: androidx.compose.ui.unit.Dp = YSize.coverHeight,
 ) {
     val placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant)
     Box(
@@ -326,7 +336,7 @@ fun YCover(
             placeholder = placeholder,
             error = placeholder,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(YSize.coverHeight),
+            modifier = Modifier.fillMaxWidth().height(height),
         )
     }
 }

@@ -1,7 +1,9 @@
 package app.yomi.data
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -50,6 +52,25 @@ data class ChapterEntity(
     val read: Boolean = false,
     val lastPageRead: Int = 0,
     val uploadedAt: Long = 0L,
+    /** When this chapter was last on screen. Orders "continue reading" honestly. */
+    @ColumnInfo(defaultValue = "0")
+    val lastReadAt: Long = 0L,
+    /** Page count last reported by the source; 0 when it has never been opened. */
+    @ColumnInfo(defaultValue = "0")
+    val totalPages: Int = 0,
+)
+
+/**
+ * One row for the "continue reading" rail: a title plus the chapter that was
+ * actually open most recently.
+ */
+data class ContinueEntry(
+    @Embedded val manga: MangaEntity,
+    val chapterUrl: String,
+    val chapterName: String,
+    val page: Int,
+    val totalPages: Int,
+    val chapterRead: Boolean,
 )
 
 @Dao
@@ -82,11 +103,12 @@ interface YomiDao {
      * "resume at page 12" promise on every chapter a reader opens and closes.
      */
     @Query(
-        "UPDATE chapter SET lastPageRead = :page, " +
-            "read = CASE WHEN :page >= :total - 1 THEN 1 ELSE read END " +
+        "UPDATE chapter SET lastPageRead = :page, totalPages = :total, " +
+            "lastReadAt = :time, " +
+            "read = CASE WHEN :total > 0 AND :page >= :total - 1 THEN 1 ELSE read END " +
             "WHERE mangaId = :mangaId AND url = :url",
     )
-    suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int)
+    suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int, time: Long)
 
     @Query("UPDATE manga SET lastReadAt = :time WHERE id = :id")
     suspend fun touch(id: Long, time: Long)
@@ -104,9 +126,27 @@ interface YomiDao {
     /** Reading history is about time spent, not shelf membership. */
     @Query("SELECT * FROM manga WHERE lastReadAt > 0 ORDER BY lastReadAt DESC LIMIT 50")
     fun observeHistory(): Flow<List<MangaEntity>>
+
+    /**
+     * The chapter a person actually had open, newest first. A title can have a
+     * hundred chapters; picking the highest number with any progress would send
+     * someone who re-read chapter 2 back to chapter 50.
+     */
+    @Query(
+        "SELECT m.*, c.url AS chapterUrl, c.name AS chapterName, " +
+            "c.lastPageRead AS page, c.totalPages AS totalPages, " +
+            "c.read AS chapterRead " +
+            "FROM manga m JOIN chapter c ON c.mangaId = m.id " +
+            "WHERE m.lastReadAt > 0 AND c.url = (" +
+            "SELECT c2.url FROM chapter c2 WHERE c2.mangaId = m.id " +
+            "AND c2.lastReadAt > 0 " +
+            "ORDER BY c2.lastReadAt DESC, c2.number DESC LIMIT 1" +
+            ") ORDER BY m.lastReadAt DESC LIMIT :limit",
+    )
+    fun observeContinue(limit: Int): Flow<List<ContinueEntry>>
 }
 
-@Database(entities = [MangaEntity::class, ChapterEntity::class], version = 1)
+@Database(entities = [MangaEntity::class, ChapterEntity::class], version = 2)
 abstract class YomiDatabase : RoomDatabase() {
     abstract fun dao(): YomiDao
 }

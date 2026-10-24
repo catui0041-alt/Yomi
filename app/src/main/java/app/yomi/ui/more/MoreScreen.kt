@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import app.yomi.BuildConfig
 import app.yomi.Graph
 import app.yomi.data.BackupCodec
@@ -40,7 +45,9 @@ import app.yomi.design.YCard
 import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.YSectionHeader
+import app.yomi.design.YSize
 import app.yomi.design.YTopBar
+import app.yomi.ui.common.openGuide
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,7 +61,10 @@ import kotlinx.coroutines.withContext
  * the first tap.
  */
 @Composable
-fun MoreScreen() {
+fun MoreScreen(
+    onReplayWelcome: () -> Unit,
+    onOpenGuide: (Long, String) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val chosenTree by Graph.shelfLocation.tree.collectAsState()
@@ -64,6 +74,22 @@ fun MoreScreen() {
     var cacheBytes by remember { mutableStateOf<Long?>(null) }
     var cacheBusy by remember { mutableStateOf(false) }
     var cacheStatus by remember { mutableStateOf<String?>(null) }
+    var guideBusy by remember { mutableStateOf(false) }
+    var guideStatus by remember { mutableStateOf<String?>(null) }
+
+    fun startGuide() {
+        if (guideBusy) return
+        guideBusy = true
+        guideStatus = null
+        scope.launch {
+            val result = runCatching { openGuide() }
+            guideBusy = false
+            result.onSuccess { onOpenGuide(it.mangaId, it.chapterUrl) }
+                .onFailure {
+                    guideStatus = "The guide could not be prepared: ${it.message ?: "unknown error"}"
+                }
+        }
+    }
 
     val chooseFolder = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -99,7 +125,8 @@ fun MoreScreen() {
                         val json = BackupCodec.encode(snapshot)
                         BackupStore(context.contentResolver).write(uri, json)
                         val chapters = snapshot.titles.sumOf { it.chapters.size }
-                        "Backup saved: ${snapshot.titles.size} titles · $chapters chapters."
+                        "Backup saved: ${plural(snapshot.titles.size, "title", "titles")} · " +
+                            "${plural(chapters, "chapter", "chapters")}."
                     }
                 }
                 backupStatus = result.getOrElse {
@@ -122,9 +149,9 @@ fun MoreScreen() {
                         val text = BackupStore(context.contentResolver).read(uri)
                         val backup = BackupCodec.decode(text)
                         val report = Graph.library.restore(backup)
-                        "Restored ${report.restored} titles " +
+                        "Restored ${plural(report.restored, "title", "titles")} " +
                             "(${report.added} new, ${report.updated} updated) · " +
-                            "${report.chapters} chapters."
+                            "${plural(report.chapters, "chapter", "chapters")}."
                     }
                 }
                 backupStatus = result.getOrElse {
@@ -146,7 +173,11 @@ fun MoreScreen() {
             .statusBarsPadding(),
     ) {
         item {
-            YTopBar(title = "More", subtitle = "Sources, storage, about")
+            YTopBar(
+                title = "More",
+                subtitle = "Sources, storage, about",
+                horizontalPadding = 0.dp,
+            )
         }
 
         item {
@@ -178,6 +209,43 @@ fun MoreScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        item {
+            YSectionHeader(
+                title = "Welcome & guide",
+                supporting = "The first-run path, always available again",
+            )
+            YCard {
+                Text(
+                    text = "The built-in guide is twelve original pages, imported through the " +
+                        "same source contract as a real shelf. Opening it proves the reader, the " +
+                        "chapter list and progress saving on this device — with no files and no " +
+                        "connection. It can be removed from the shelf like any other title.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(YSpace.md))
+                MoreAction(
+                    label = if (guideBusy) "Preparing the guide…" else "Open the field guide",
+                    enabled = !guideBusy,
+                    onClick = { startGuide() },
+                )
+                Spacer(Modifier.height(YSpace.xs))
+                MoreAction(
+                    label = "Replay the welcome screen",
+                    enabled = !guideBusy,
+                    onClick = onReplayWelcome,
+                )
+                if (guideStatus != null) {
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = guideStatus.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
 
@@ -327,9 +395,10 @@ fun MoreScreen() {
             YSectionHeader(title = "Reader")
             YCard {
                 Text(
-                    text = "Vertical and horizontal layouts, right-to-left manga, two-page " +
-                        "spreads in landscape, progress saved per chapter, and a chapter " +
-                        "marked read only on its last page.",
+                    text = "Vertical webtoon, left-to-right and right-to-left pages, two-page " +
+                        "spreads in landscape, and progress saved per chapter. Tap the sides to " +
+                        "turn a page and the middle to hide the controls. A chapter is marked " +
+                        "read only when its last page is reached.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -363,17 +432,28 @@ private fun MoreAction(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = if (enabled) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        },
+    Row(
         modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = YSize.touchTarget)
             .clip(RoundedCornerShape(YRadius.control))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = YSpace.xs),
-    )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = YSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
+
+private fun plural(count: Int, one: String, many: String): String =
+    if (count == 1) "1 $one" else "$count $many"

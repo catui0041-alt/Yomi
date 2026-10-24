@@ -25,6 +25,28 @@ internal class FakeDao : YomiDao {
     override fun observeHistory(): Flow<List<MangaEntity>> =
         libraryFlow.map { list -> list.filter { it.lastReadAt > 0 }.sortedByDescending { it.lastReadAt } }
 
+    override fun observeContinue(limit: Int): Flow<List<ContinueEntry>> =
+        chapterFlow.map { chapters ->
+            mangaRows.values
+                .filter { it.lastReadAt > 0 }
+                .sortedByDescending { it.lastReadAt }
+                .mapNotNull { manga ->
+                    val chapter = chapters
+                        .filter { it.mangaId == manga.id && it.lastReadAt > 0 }
+                        .maxWithOrNull(compareBy<ChapterEntity> { it.lastReadAt }.thenBy { it.number })
+                        ?: return@mapNotNull null
+                    ContinueEntry(
+                        manga = manga,
+                        chapterUrl = chapter.url,
+                        chapterName = chapter.name,
+                        page = chapter.lastPageRead,
+                        totalPages = chapter.totalPages,
+                        chapterRead = chapter.read,
+                    )
+                }
+                .take(limit)
+        }
+
     override suspend fun manga(id: Long): MangaEntity? = mangaRows[id]
 
     override fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> =
@@ -52,17 +74,23 @@ internal class FakeDao : YomiDao {
         libraryFlow.value = mangaRows.values.toList()
     }
 
-    override suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int) {
+    override suspend fun markRead(mangaId: Long, url: String, page: Int, total: Int, time: Long) {
         val key = mangaId to url
         chapterRows[key]?.let {
             chapterRows[key] = it.copy(
                 lastPageRead = page,
-                read = it.read || page >= total - 1,
+                totalPages = total,
+                lastReadAt = time,
+                read = it.read || (total > 0 && page >= total - 1),
             )
+            chapterFlow.value = chapterRows.values.toList()
         }
     }
 
     override suspend fun touch(id: Long, time: Long) {
-        mangaRows[id]?.let { mangaRows[id] = it.copy(lastReadAt = time) }
+        mangaRows[id]?.let {
+            mangaRows[id] = it.copy(lastReadAt = time)
+            libraryFlow.value = mangaRows.values.toList()
+        }
     }
 }

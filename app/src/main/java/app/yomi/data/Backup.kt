@@ -63,6 +63,7 @@ object BackupCodec {
     private const val MAX_DESCRIPTION = 40_000
     private const val MAX_CHAPTERS_PER_TITLE = 20_000
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     private val JSON = Json {
         prettyPrint = true
         prettyPrintIndent = "  "
@@ -104,6 +105,8 @@ object BackupCodec {
                                             put("read", JsonPrimitive(chapter.read))
                                             put("lastPageRead", JsonPrimitive(chapter.lastPageRead))
                                             put("uploadedAt", JsonPrimitive(chapter.uploadedAt))
+                                            put("lastReadAt", JsonPrimitive(chapter.lastReadAt))
+                                            put("totalPages", JsonPrimitive(chapter.totalPages))
                                         },
                                     )
                                 }
@@ -158,7 +161,7 @@ object BackupCodec {
 
         return BackupSnapshot(
             createdAt = obj["createdAt"]?.asLongOrNull()?.coerceAtLeast(0) ?: 0L,
-            titles = dedupe(parsed),
+            titles = dedupe(parsed).map(::withLegacyTimes),
         )
     }
 
@@ -168,6 +171,8 @@ object BackupCodec {
      * - membership is a union: restoring an old backup never removes a title;
      * - `lastReadAt` keeps the later value; `addedAt` keeps the earlier one;
      * - per chapter, `read` is a union and `lastPageRead` the maximum;
+     * - a chapter from a pre-v2 backup had progress but no timestamp; it inherits
+     *   the title's timestamp so "continue reading" does not go blank on restore;
      * - chapters that exist only locally stay (a backup is not a delete list).
      */
     fun merge(current: List<BackupTitle>, incoming: List<BackupTitle>): List<BackupTitle> {
@@ -177,7 +182,7 @@ object BackupCodec {
             val existing = byId[next.manga.id]
             byId[next.manga.id] = if (existing == null) next else mergeTitle(existing, next)
         }
-        return byId.values.toList()
+        return byId.values.toList().map(::withLegacyTimes)
     }
 
     private fun mergeTitle(current: BackupTitle, incoming: BackupTitle): BackupTitle {
@@ -206,6 +211,8 @@ object BackupCodec {
                     read = existing.read || next.read,
                     lastPageRead = maxOf(existing.lastPageRead, next.lastPageRead),
                     uploadedAt = maxOf(existing.uploadedAt, next.uploadedAt),
+                    lastReadAt = maxOf(existing.lastReadAt, next.lastReadAt),
+                    totalPages = maxOf(existing.totalPages, next.totalPages),
                 )
             }
         }
@@ -216,6 +223,29 @@ object BackupCodec {
         a <= 0 -> b
         b <= 0 -> a
         else -> minOf(a, b)
+    }
+
+    /**
+     * A format-1 backup written before v0.6 has chapter progress and a title
+     * timestamp, but no per-chapter timestamp. Restoring it must still populate
+     * the continue rail; the title timestamp is the only honest approximation.
+     */
+    private fun withLegacyTimes(title: BackupTitle): BackupTitle {
+        val stamp = title.manga.lastReadAt
+        if (stamp <= 0) return title
+        val needsBackfill = title.chapters.any {
+            it.lastReadAt <= 0 && (it.read || it.lastPageRead > 0)
+        }
+        if (!needsBackfill) return title
+        return title.copy(
+            chapters = title.chapters.map { chapter ->
+                if (chapter.lastReadAt <= 0 && (chapter.read || chapter.lastPageRead > 0)) {
+                    chapter.copy(lastReadAt = stamp)
+                } else {
+                    chapter
+                }
+            },
+        )
     }
 
     private fun dedupe(titles: List<BackupTitle>): List<BackupTitle> =
@@ -263,6 +293,8 @@ object BackupCodec {
             read = obj.optionalBoolean("read"),
             lastPageRead = obj.optionalLong("lastPageRead").coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
             uploadedAt = obj.optionalLong("uploadedAt").coerceAtLeast(0),
+            lastReadAt = obj.optionalLong("lastReadAt").coerceAtLeast(0),
+            totalPages = obj.optionalLong("totalPages").coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
         )
     }
 
@@ -277,6 +309,8 @@ object BackupCodec {
                     read = existing.read || next.read,
                     lastPageRead = maxOf(existing.lastPageRead, next.lastPageRead),
                     uploadedAt = maxOf(existing.uploadedAt, next.uploadedAt),
+                    lastReadAt = maxOf(existing.lastReadAt, next.lastReadAt),
+                    totalPages = maxOf(existing.totalPages, next.totalPages),
                 )
             }
         }

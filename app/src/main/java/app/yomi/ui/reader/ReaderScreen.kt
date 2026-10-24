@@ -1,5 +1,9 @@
 package app.yomi.ui.reader
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +18,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,11 +56,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +72,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.yomi.Graph
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
@@ -80,13 +93,16 @@ import app.yomi.design.YIconButton
 import app.yomi.design.YRadius
 import app.yomi.design.YRule
 import app.yomi.design.YSpace
+import app.yomi.design.YSize
 import app.yomi.source.SChapter
 import app.yomi.source.SPage
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -109,6 +125,8 @@ fun ReaderScreen(
     onOpenChapter: (String) -> Unit = {},
 ) {
     val settings by Graph.readerSettings.settings.collectAsState()
+    val context = LocalContext.current
+    val view = LocalView.current
 
     var manga by remember { mutableStateOf<MangaEntity?>(null) }
     var chapter by remember { mutableStateOf<ChapterEntity?>(null) }
@@ -118,6 +136,34 @@ fun ReaderScreen(
 
     var chrome by remember { mutableStateOf(true) }
     var sheet by remember { mutableStateOf<ReaderSheet?>(null) }
+    var showHint by remember(chapterUrl) { mutableStateOf(false) }
+    val pagerScope = rememberCoroutineScope()
+
+    // A reader is the one screen that should own the whole panel. The bars come
+    // back with a middle tap; leaving the screen always restores them. The show
+    // on dispose lives in a separate effect: if it were part of the chrome-keyed
+    // effect, every tap that hides the bars would first show them for a frame.
+    val activity = remember(context) { context.findActivity() }
+    DisposableEffect(activity, view, chrome) {
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
+        if (chrome) {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose { }
+    }
+    DisposableEffect(activity, view) {
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    DisposableEffect(activity) {
+        val window = activity?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
 
     LaunchedEffect(mangaId, chapterUrl) {
         error = null
@@ -225,7 +271,6 @@ fun ReaderScreen(
     }
 
     // Keep the next few pages warm so turning a page is not a blank rectangle.
-    val context = LocalContext.current
     LaunchedEffect(position, pageList.size, paired) {
         if (pageList.isEmpty()) return@LaunchedEffect
         val last = (position + PREFETCH_AHEAD).coerceAtMost(pageList.lastIndex)
@@ -257,10 +302,47 @@ fun ReaderScreen(
         }
     }
 
+    // Teach the one gesture that is not discoverable, once per chapter. The text
+    // stays out of the way of the page and never blocks a tap.
+    LaunchedEffect(pageList.isNotEmpty()) {
+        if (pageList.isNotEmpty()) {
+            showHint = true
+            delay(2_800)
+            showHint = false
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(settings.background.surface())) {
         val contentModifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures { chrome = !chrome } }
+            .pointerInput(settings.horizontal, settings.rightToLeft, paired, pagerState.pageCount) {
+                detectTapGestures { offset ->
+                    when (
+                        readerTapAction(
+                            x = offset.x,
+                            width = size.width.toFloat(),
+                            horizontal = settings.horizontal,
+                            rightToLeft = settings.rightToLeft,
+                        )
+                    ) {
+                        ReaderTap.Controls -> chrome = !chrome
+                        ReaderTap.Next -> if (settings.horizontal) {
+                            val target = (pagerState.currentPage + 1)
+                                .coerceAtMost(pagerState.pageCount - 1)
+                            if (target != pagerState.currentPage) {
+                                pagerScope.launch { pagerState.animateScrollToPage(target) }
+                            }
+                        }
+
+                        ReaderTap.Previous -> if (settings.horizontal) {
+                            val target = (pagerState.currentPage - 1).coerceAtLeast(0)
+                            if (target != pagerState.currentPage) {
+                                pagerScope.launch { pagerState.animateScrollToPage(target) }
+                            }
+                        }
+                    }
+                }
+            }
 
         when {
             error != null -> ReaderMessage(
@@ -270,12 +352,7 @@ fun ReaderScreen(
                 onAction = onBack,
             )
 
-            pages == null -> Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            pages == null -> ReaderLoading(title = chapter?.name ?: manga?.title.orEmpty())
 
             pageList.isEmpty() -> ReaderMessage(
                 title = "No pages",
@@ -312,6 +389,7 @@ fun ReaderScreen(
                     PageImage(
                         page = page,
                         modifier = Modifier.fillMaxWidth(),
+                        reservePortrait = true,
                     )
                 }
                 if (nextChapter != null) {
@@ -417,6 +495,30 @@ fun ReaderScreen(
                 }
             }
         }
+
+        AnimatedVisibility(
+            visible = showHint && chrome && pageList.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 78.dp, start = YSpace.lg, end = YSpace.lg),
+        ) {
+            Text(
+                text = if (settings.horizontal) {
+                    "Tap the sides to turn · the middle hides the controls"
+                } else {
+                    "Tap the middle to hide the controls"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.82f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(YRadius.pill))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = YSpace.md, vertical = YSpace.sm),
+            )
+        }
     }
 
     if (sheet != null) {
@@ -487,13 +589,79 @@ private fun SpreadPage(
 }
 
 @Composable
-private fun PageImage(page: SPage?, modifier: Modifier = Modifier) {
-    AsyncImage(
+private fun PageImage(
+    page: SPage?,
+    modifier: Modifier = Modifier,
+    reservePortrait: Boolean = false,
+) {
+    // A vertical page has no fixed height before its image arrives. Without a
+    // placeholder the item measures to zero, so the spinner is invisible and the
+    // list jumps when the image suddenly expands. Reserving a portrait frame
+    // keeps the scroll position stable during loading.
+    val stateModifier = if (reservePortrait) {
+        Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+    } else {
+        Modifier.fillMaxSize()
+    }
+
+    SubcomposeAsyncImage(
         model = page?.url,
         contentDescription = page?.let { "Page ${it.index + 1}" },
         contentScale = ContentScale.Fit,
         modifier = modifier,
+        loading = {
+            Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = Color(0xFF9AA0AA),
+                )
+            }
+        },
+        error = {
+            Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Page unavailable",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFF9AA0AA),
+                    )
+                    Text(
+                        text = "The file may have moved. Rescan the shelf.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF6E747E),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        },
     )
+}
+
+@Composable
+private fun ReaderLoading(title: String) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(YSpace.lg))
+            Text(
+                text = "Preparing pages",
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+            )
+            if (title.isNotBlank()) {
+                Spacer(Modifier.height(YSpace.xs))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -517,6 +685,7 @@ private fun ReaderMessage(
                 text = body,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(YSpace.lg))
             ReaderButton(label = actionLabel, onClick = onAction)
@@ -532,10 +701,11 @@ private fun ReaderButton(
 ) {
     Row(
         modifier = Modifier
+            .defaultMinSize(minHeight = YSize.touchTarget)
             .clip(RoundedCornerShape(YRadius.pill))
             .background(Color.White.copy(alpha = 0.12f))
-            .padding(horizontal = YSpace.lg, vertical = YSpace.sm)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = YSpace.lg, vertical = YSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
     ) {
@@ -830,4 +1000,11 @@ private fun ReaderBackground.label(): String = when (this) {
     ReaderBackground.Black -> "Black"
     ReaderBackground.Ink -> "Ink"
     ReaderBackground.Paper -> "Paper"
+}
+
+/** Compose can be hosted inside a themed wrapper; find the Activity that owns it. */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

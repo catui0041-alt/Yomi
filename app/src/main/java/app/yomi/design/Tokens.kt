@@ -24,7 +24,7 @@ object YSpace {
     val section = 28.dp
 
     /** Clearance so the floating navigation never covers the last row. */
-    val pageBottom = 104.dp
+    val pageBottom = 136.dp
 }
 
 object YRadius {

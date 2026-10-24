@@ -16,10 +16,34 @@ android {
         applicationId = "app.yomi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
 
         vectorDrawables.useSupportLibrary = true
+    }
+
+    // The key itself never lives in this repository. CI decodes it from
+    // GitHub Actions secrets into RUNNER_TEMP and passes only these env names.
+    // When they are absent (a local checkout), release stays unsigned and the
+    // CI signature check refuses it.
+    val releaseKeystore = System.getenv("YOMI_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("YOMI_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("YOMI_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("YOMI_KEY_PASSWORD")
+    val releaseSigning = if (
+        !releaseKeystore.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+    ) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKeystore!!)
+            storePassword = releaseStorePassword!!
+            keyAlias = releaseKeyAlias!!
+            keyPassword = releaseKeyPassword!!
+        }
+    } else {
+        null
     }
 
     buildTypes {
@@ -29,6 +53,7 @@ android {
             versionNameSuffix = "-dev"
         }
         release {
+            signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

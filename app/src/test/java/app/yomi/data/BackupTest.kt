@@ -41,6 +41,8 @@ class BackupTest {
                             read = true,
                             lastPageRead = 39,
                             uploadedAt = 100,
+                            lastReadAt = 123,
+                            totalPages = 40,
                         ),
                     ),
                 ),
@@ -136,6 +138,17 @@ class BackupTest {
         assertEquals(2, dao.mangaRows.size)
         assertTrue(dao.mangaRows.values.any { it.title == "Alpha" })
         assertTrue(dao.mangaRows.values.any { it.title == "Beta" })
+    }
+
+    @Test
+    fun `a legacy backup without chapter timestamps still feeds continue reading`() {
+        val decoded = BackupCodec.decode(
+            """{"app":"Yomi","format":1,"titles":[{"sourceId":"local","url":"Alpha",""" +
+                """"title":"Alpha","lastReadAt":500,"inLibrary":true,"chapters":[""" +
+                """{"url":"Alpha/1","name":"1","number":1,"lastPageRead":3}]}]}""",
+        )
+
+        assertEquals(500L, decoded.titles.single().chapters.single().lastReadAt)
     }
 
     @Test

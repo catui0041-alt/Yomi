@@ -1,6 +1,5 @@
 package app.yomi.design
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -98,7 +97,11 @@ private val YomiTypography = Typography(
 
 @Composable
 fun YomiTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    // Yomi is ink-first. The light scheme is kept for a future explicit theme
+    // control, but it is not selected by the system yet: the welcome splash and
+    // guide hero are fixed dark surfaces, and mixing them with a light scheme
+    // would put dark text on a dark backdrop on a phone set to light mode.
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

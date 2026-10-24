@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import app.yomi.data.LibraryRepository
+import app.yomi.data.MIGRATION_1_2
+import app.yomi.data.OnboardingStore
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.source.SourceRegistry
+import app.yomi.source.demo.DemoSource
 import app.yomi.source.local.LocalSource
 import app.yomi.source.local.ShelfLocation
 
@@ -24,6 +27,8 @@ object Graph {
     private var registry: SourceRegistry? = null
     private var readerSettingsStore: ReaderSettingsStore? = null
     private var shelfLocationStore: ShelfLocation? = null
+    private var demoSource: DemoSource? = null
+    private var onboardingStore: OnboardingStore? = null
 
     val library: LibraryRepository
         get() {
@@ -39,17 +44,26 @@ object Graph {
     fun init(context: Context) {
         if (database != null) return
         val appContext = context.applicationContext
-        database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db").build()
+        database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
         val shelfLocation = ShelfLocation(appContext)
         shelfLocationStore = shelfLocation
         val local = LocalSource(appContext, shelfLocation)
         localSource = local
-        registry = SourceRegistry(listOf(local))
+        val demo = DemoSource(appContext)
+        demoSource = demo
+        registry = SourceRegistry(listOf(local, demo))
+        onboardingStore = OnboardingStore(appContext)
         // Read before the first frame: a saved RTL chapter must not flash LTR.
         readerSettingsStore = ReaderSettingsStore(appContext)
     }
 
     fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
+
+    fun demo(): DemoSource = requireNotNull(demoSource) { "Graph not initialised" }
+
+    fun onboarding(): OnboardingStore = requireNotNull(onboardingStore) { "Graph not initialised" }
 
     fun sources(): SourceRegistry = requireNotNull(registry) { "Graph not initialised" }
 

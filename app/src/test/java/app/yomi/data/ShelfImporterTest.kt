@@ -6,6 +6,7 @@ import app.yomi.source.SPage
 import app.yomi.source.Source
 import app.yomi.source.SourceRegistry
 import app.yomi.source.mangaId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,7 +131,44 @@ class ShelfImporterTest {
         assertFalse(dao.chapterRows[id to "Alpha/1"]?.read ?: true)
         assertTrue(dao.chapterRows[id to "Alpha/2"]?.read == true)
         assertEquals(39, dao.chapterRows[id to "Alpha/2"]?.lastPageRead)
+        assertEquals(40, dao.chapterRows[id to "Alpha/2"]?.totalPages)
+        assertTrue((dao.chapterRows[id to "Alpha/1"]?.lastReadAt ?: 0L) > 0L)
         assertTrue((dao.mangaRows[id]?.lastReadAt ?: 0L) > 0L)
+    }
+
+    @Test
+    fun `an unknown page count never marks a chapter read`() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        ShelfImporter(FakeSource(listOf(SManga(url = "Alpha", title = "Alpha"))), repo).importAll()
+        val id = mangaId("fake", "Alpha")
+
+        dao.markRead(id, "Alpha/1", page = 0, total = 0, time = 1_000)
+
+        assertFalse(dao.chapterRows[id to "Alpha/1"]?.read ?: true)
+        assertEquals(0, dao.chapterRows[id to "Alpha/1"]?.totalPages)
+    }
+
+    @Test
+    fun `continue reading follows the chapter that was open most recently`() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        ShelfImporter(FakeSource(listOf(SManga(url = "Alpha", title = "Alpha"))), repo).importAll()
+        val id = mangaId("fake", "Alpha")
+
+        dao.markRead(id, "Alpha/1", page = 4, total = 40, time = 1_000)
+        dao.touch(id, 1_000)
+        dao.markRead(id, "Alpha/2", page = 1, total = 40, time = 2_000)
+        dao.touch(id, 2_000)
+
+        assertEquals("Alpha/2", repo.observeContinue(6).first().single().chapterUrl)
+
+        // Re-opening an earlier chapter makes it the resume target, even though
+        // chapter 2 has the higher number and is newer than chapter 1 was before.
+        dao.markRead(id, "Alpha/1", page = 5, total = 40, time = 3_000)
+        dao.touch(id, 3_000)
+
+        assertEquals("Alpha/1", repo.observeContinue(6).first().single().chapterUrl)
     }
 
     @Test

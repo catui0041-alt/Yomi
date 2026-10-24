@@ -21,6 +21,8 @@ class LibraryRepository(
 
     fun observeHistory(): Flow<List<MangaEntity>> = dao.observeHistory()
 
+    fun observeContinue(limit: Int = 6): Flow<List<ContinueEntry>> = dao.observeContinue(limit)
+
     fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> = dao.observeChapters(mangaId)
 
     suspend fun manga(id: Long): MangaEntity? = dao.manga(id)
@@ -62,6 +64,12 @@ class LibraryRepository(
                 fresh.copy(
                     read = old.read || fresh.read,
                     lastPageRead = maxOf(old.lastPageRead, fresh.lastPageRead),
+                    // A rescan carries no reading time and no page count; keeping
+                    // the old values is what stops "continue reading" from vanishing
+                    // the next time the folder is scanned.
+                    lastReadAt = maxOf(old.lastReadAt, fresh.lastReadAt),
+                    totalPages = maxOf(old.totalPages, fresh.totalPages),
+                    uploadedAt = maxOf(old.uploadedAt, fresh.uploadedAt),
                 )
             },
         )
@@ -70,8 +78,9 @@ class LibraryRepository(
     suspend fun setInLibrary(id: Long, inLibrary: Boolean) = dao.setInLibrary(id, inLibrary)
 
     suspend fun recordRead(mangaId: Long, chapterUrl: String, page: Int, total: Int) {
-        dao.markRead(mangaId, chapterUrl, page, total)
-        dao.touch(mangaId, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        dao.markRead(mangaId, chapterUrl, page, total, now)
+        dao.touch(mangaId, now)
     }
 
     /** Everything needed to rebuild this library on another device. */
