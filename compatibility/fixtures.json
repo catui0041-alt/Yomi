@@ -15,7 +15,7 @@
       "url": "https://github.com/keiyoushi/extensions/releases/download/24bc6c2/tachiyomi-all.comicfury-v1.6.0.apk",
       "size": 44343,
       "sha256": "526500f49ba9a016675439e538fbbfd92cdf35047e806c0156c4d4ab24a4a92a",
-      "certificateSha256": null,
+      "certificateSha256": "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
       "sourceRevision": "24bc6c2db723bf40d62c8b708d83bcd87b46dd17",
       "sourcePath": "src/all/comicfury",
       "license": "Apache-2.0"

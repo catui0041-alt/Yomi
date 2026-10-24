@@ -52,8 +52,14 @@ def main():
         apk = download(fixture, downloads)
         signature = command(str(apksigner), "verify", "--verbose", "--print-certs", str(apk))
         (output / f"{fixture['key']}-signature.txt").write_text(signature)
-        certificates = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})", signature)
-        if len(certificates) != 1:
+        # Build Tools 37 prints "V2 Signer:"; earlier tools printed "Signer #1".
+        # One signer may be reported for several verified signature schemes.
+        certificates = sorted(set(re.findall(
+            r"^(?:Signer #\d+|V\d+(?:\.\d+)? Signer(?: #\d+)?):? certificate SHA-256 digest: ([0-9a-f]{64})$",
+            signature,
+            re.MULTILINE,
+        )))
+        if "Number of signers: 1\n" not in signature or len(certificates) != 1:
             raise ValueError("Expected one current signing certificate")
         pinned = fixture["certificateSha256"]
         if pinned is not None and certificates[0] != pinned:

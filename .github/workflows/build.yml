@@ -71,6 +71,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Reserve disk space for the emulator
+        # API 35's userdata image needs over 7 GiB in addition to the SDK and
+        # Gradle cache. These preinstalled toolchains are unused by this job.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h "$HOME"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
