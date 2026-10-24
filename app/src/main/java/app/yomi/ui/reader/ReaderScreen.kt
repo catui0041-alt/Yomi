@@ -141,8 +141,20 @@ fun ReaderScreen(
     val listState = rememberLazyListState()
 
     val position = if (vertical) listState.firstVisibleItemIndex else pagerState.currentPage
-    LaunchedEffect(position, pageList.size, chapterUrl) {
-        if (pageList.isNotEmpty()) {
+
+    // The title screen promises "resume at page 12"; opening at page 1 would break
+    // that promise and then overwrite the saved position with 0.
+    var restored by remember(chapterUrl) { mutableStateOf(false) }
+    LaunchedEffect(pageList.size, chapter?.url) {
+        val saved = chapter?.lastPageRead ?: return@LaunchedEffect
+        if (pageList.isEmpty() || restored) return@LaunchedEffect
+        val start = saved.coerceIn(0, pageList.lastIndex)
+        if (vertical) listState.scrollToItem(start) else pagerState.scrollToPage(start)
+        restored = true
+    }
+
+    LaunchedEffect(position, pageList.size, chapterUrl, restored) {
+        if (pageList.isNotEmpty() && restored) {
             Graph.library.recordRead(
                 mangaId = mangaId,
                 chapterUrl = chapterUrl,
