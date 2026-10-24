@@ -93,6 +93,10 @@ interface YomiDao {
 
     @Query("SELECT * FROM manga WHERE inLibrary = 0 ORDER BY addedAt DESC LIMIT 30")
     fun observeRecent(): Flow<List<MangaEntity>>
+
+    /** Reading history is about time spent, not shelf membership. */
+    @Query("SELECT * FROM manga WHERE lastReadAt > 0 ORDER BY lastReadAt DESC LIMIT 50")
+    fun observeHistory(): Flow<List<MangaEntity>>
 }
 
 @Database(entities = [MangaEntity::class, ChapterEntity::class], version = 1)

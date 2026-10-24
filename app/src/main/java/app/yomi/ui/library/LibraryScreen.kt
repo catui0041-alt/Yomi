@@ -12,7 +12,12 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,10 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.yomi.Graph
+import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
+import app.yomi.data.sortLibrary
 import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.design.YEmptyState
@@ -50,6 +58,10 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
 
     var busy by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf(LibrarySort.Title) }
+    var sortMenu by remember { mutableStateOf(false) }
+
+    val ordered = remember(titles, sort) { sortLibrary(titles, sort) }
 
     val scan: () -> Unit = {
         if (!busy) {
@@ -95,6 +107,35 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                             onClick = scan,
                             enabled = !busy,
                         )
+                        Box {
+                            YIconButton(
+                                icon = Icons.Rounded.Sort,
+                                label = "Sort library",
+                                onClick = { sortMenu = true },
+                            )
+                            DropdownMenu(
+                                expanded = sortMenu,
+                                onDismissRequest = { sortMenu = false },
+                            ) {
+                                LibrarySort.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.label) },
+                                        onClick = {
+                                            sort = option
+                                            sortMenu = false
+                                        },
+                                        trailingIcon = {
+                                            if (option == sort) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = "Selected",
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     },
                 )
             }
@@ -110,7 +151,7 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                     )
                 }
             } else {
-                items(titles, key = { it.id }) { manga ->
+                items(ordered, key = { it.id }) { manga ->
                     MangaCard(
                         title = manga.title,
                         coverUrl = manga.coverUrl,

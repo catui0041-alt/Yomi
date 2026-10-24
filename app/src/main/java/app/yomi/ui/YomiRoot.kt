@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import app.yomi.design.YBottomBar
 import app.yomi.design.YNavItem
 import app.yomi.design.YSpace
 import app.yomi.ui.browse.BrowseScreen
+import app.yomi.ui.history.HistoryScreen
 import app.yomi.ui.library.LibraryScreen
 import app.yomi.ui.manga.MangaScreen
 import app.yomi.ui.more.MoreScreen
@@ -67,6 +69,7 @@ fun YomiRoot() {
                     when (tab) {
                         0 -> LibraryScreen(onOpen = openManga)
                         1 -> BrowseScreen(onOpen = openManga)
+                        2 -> HistoryScreen(onOpen = openManga)
                         else -> MoreScreen()
                     }
 
@@ -87,5 +90,6 @@ fun YomiRoot() {
 private val DESTINATIONS = listOf(
     YNavItem("Library", Icons.Outlined.Collections),
     YNavItem("Browse", Icons.Outlined.Explore),
+    YNavItem("History", Icons.Outlined.History),
     YNavItem("More", Icons.Outlined.Tune),
 )

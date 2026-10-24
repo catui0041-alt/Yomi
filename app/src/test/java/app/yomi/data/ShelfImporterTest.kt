@@ -150,6 +150,9 @@ class ShelfImporterTest {
         override fun observeRecent(): Flow<List<MangaEntity>> =
             libraryFlow.map { list -> list.filter { !it.inLibrary } }
 
+        override fun observeHistory(): Flow<List<MangaEntity>> =
+            libraryFlow.map { list -> list.filter { it.lastReadAt > 0 }.sortedByDescending { it.lastReadAt } }
+
         override suspend fun manga(id: Long): MangaEntity? = mangaRows[id]
 
         override fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> =

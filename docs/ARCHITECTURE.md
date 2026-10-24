@@ -110,10 +110,10 @@ interface Source {
 
 ## 6. التنقل
 
-ثلاث حالات أولية في `YomiRoot`:
+أربع حالات أولية في `YomiRoot`:
 
 ```
-tab: Int            // Library | Browse | More
+tab: Int            // Library | Browse | History | More
 mangaId: Long?      // شاشة عنوان
 chapterUrl: String? // قارئ
 ```

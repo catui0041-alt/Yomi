@@ -1,0 +1,27 @@
+package app.yomi.data
+
+/** How the library grid is ordered. Labels are user-facing, not enum names. */
+enum class LibrarySort(val label: String) {
+    Title("Title"),
+    RecentlyRead("Recently read"),
+    RecentlyAdded("Recently added"),
+}
+
+/**
+ * Sorting lives outside the screen so it can be tested and reused by a future
+ * search screen. Every mode falls back to title order for ties: two titles added
+ * in the same second must not swap places between recompositions.
+ */
+fun sortLibrary(items: List<MangaEntity>, sort: LibrarySort): List<MangaEntity> =
+    when (sort) {
+        LibrarySort.Title -> items.sortedWith(TITLE_ORDER)
+        LibrarySort.RecentlyRead -> items.sortedWith(
+            compareByDescending<MangaEntity> { it.lastReadAt }.then(TITLE_ORDER),
+        )
+
+        LibrarySort.RecentlyAdded -> items.sortedWith(
+            compareByDescending<MangaEntity> { it.addedAt }.then(TITLE_ORDER),
+        )
+    }
+
+private val TITLE_ORDER = compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }

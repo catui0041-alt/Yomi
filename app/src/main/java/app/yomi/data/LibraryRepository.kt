@@ -12,6 +12,8 @@ class LibraryRepository(private val dao: YomiDao) {
 
     fun observeRecent(): Flow<List<MangaEntity>> = dao.observeRecent()
 
+    fun observeHistory(): Flow<List<MangaEntity>> = dao.observeHistory()
+
     fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> = dao.observeChapters(mangaId)
 
     suspend fun manga(id: Long): MangaEntity? = dao.manga(id)
