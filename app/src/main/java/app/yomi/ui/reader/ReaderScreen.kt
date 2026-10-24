@@ -668,6 +668,9 @@ private fun PageImage(
             }
         },
         error = {
+            // Capture the painter before entering BoxScope: inside the error
+            // slot's nested layout the implicit receiver is no longer this scope.
+            val imagePainter = painter
             Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -689,7 +692,7 @@ private fun PageImage(
                         modifier = Modifier
                             .clip(RoundedCornerShape(YRadius.pill))
                             .background(Color.White.copy(alpha = 0.10f))
-                            .clickable(role = Role.Button) { painter.restart() }
+                            .clickable(role = Role.Button) { imagePainter.restart() }
                             .padding(horizontal = YSpace.md, vertical = YSpace.xs),
                     )
                 }
