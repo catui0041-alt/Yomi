@@ -7,75 +7,118 @@ import app.yomi.source.SManga
 import app.yomi.source.SPage
 import app.yomi.source.Source
 import java.io.File
-import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A shelf on this device: every sub-folder is a title, every archive or image
- * folder inside it is a chapter.
+ * A shelf on this device. Two backends, one contract:
  *
- * Where it lives: `Android/data/app.yomi/files/shelf`. That path is app-private
- * (no storage permission, nothing else can write to it), and any file manager can
- * still drop files into it over USB. Reading arbitrary folders through SAF is a
- * later feature, not a v0 promise.
+ * - the app-private folder (`Android/data/app.yomi/files/shelf`), always available;
+ * - a folder the user picked with the system picker, read in place through SAF.
  *
- * Archives are extracted into the cache, never in place: opening a chapter must
- * never modify the user's files.
+ * Where it lives is a user decision, so [ShelfLocation] owns it and this class
+ * merely asks. Nothing is copied into the app when a folder is chosen; archives
+ * are cached only while being read.
  */
-class LocalSource(private val context: Context) : Source {
+class LocalSource(
+    private val context: Context,
+    private val location: ShelfLocation,
+) : Source {
+
+    private val saf = SafShelf(context)
 
     override val id: String = ID
     override val name: String = "Local shelf"
     override val language: String = "local"
 
-    /** Absolute path, for the empty state that tells the user where to put files. */
-    fun shelfPath(): String = shelf().absolutePath
+    /** A human label for the current location, never a raw tree URI. */
+    fun shelfPath(): String {
+        val selected = location.tree.value ?: return shelf().absolutePath
+        return runCatching { saf.label(saf.tree(selected)) }
+            .getOrElse { "Selected folder (access lost)" }
+    }
+
+    fun usingChosenFolder(): Boolean = location.tree.value != null
+
+    private fun treeUri(): Uri? = location.tree.value?.let { saf.tree(it) }
 
     override suspend fun popular(page: Int): List<SManga> = withContext(Dispatchers.IO) {
-        shelf().listFiles()
-            .orEmpty()
-            .filter { it.isDirectory }
-            .sortedBy { it.name.lowercase() }
-            .map { dir ->
-                SManga(
-                    url = dir.name,
-                    title = dir.name,
-                    coverUrl = coverOf(dir)?.let { Uri.fromFile(it).toString() },
-                )
-            }
+        val tree = treeUri()
+        if (tree != null) saf.titles(tree) else privateTitles()
     }
 
     override suspend fun search(query: String, page: Int): List<SManga> =
         popular(page).filter { it.title.contains(query, ignoreCase = true) }
 
-    override suspend fun chapters(manga: SManga): List<SChapter> = withContext(Dispatchers.IO) {
-        val dir = File(shelf(), manga.url)
-        if (!dir.isDirectory) return@withContext emptyList()
+    /** SAF listings carry no cover; ask for it only when a title is saved. */
+    override suspend fun details(manga: SManga): SManga = withContext(Dispatchers.IO) {
+        val tree = treeUri() ?: return@withContext manga
+        if (!manga.coverUrl.isNullOrBlank()) {
+            manga
+        } else {
+            manga.copy(coverUrl = saf.cover(tree, manga.url))
+        }
+    }
 
-        dir.listFiles()
+    override suspend fun chapters(manga: SManga): List<SChapter> = withContext(Dispatchers.IO) {
+        val tree = treeUri()
+        if (tree != null) {
+            saf.chapters(tree, manga)
+        } else {
+            privateChapters(File(shelf(), manga.url))
+        }
+    }
+
+    override suspend fun pages(chapter: SChapter): List<SPage> = withContext(Dispatchers.IO) {
+        val tree = treeUri()
+        if (tree != null) {
+            saf.pages(tree, chapter)
+        } else {
+            privatePages(File(shelf(), chapter.url))
+        }
+    }
+
+    private fun privateTitles(): List<SManga> =
+        shelf().listFiles()
+            .orEmpty()
+            .filter { it.isDirectory }
+            .sortedWith(compareBy<File>(NaturalOrder) { it.name })
+            .map { dir ->
+                SManga(
+                    url = dir.name,
+                    title = dir.name,
+                    coverUrl = ArchiveExtractor.imagesIn(dir).firstOrNull()
+                        ?.let { Uri.fromFile(it).toString() },
+                )
+            }
+
+    private fun privateChapters(dir: File): List<SChapter> {
+        if (!dir.isDirectory) return emptyList()
+
+        return dir.listFiles()
             .orEmpty()
             .filter { it.isChapter() }
-            .sortedBy { it.name.lowercase() }
+            .sortedWith(compareBy<File>(NaturalOrder) { it.name })
             .mapIndexed { index, entry ->
                 SChapter(
                     // The chapter carries its title folder, so pages() can resolve it
                     // without a second lookup or a mutable field.
-                    url = "${manga.url}/${entry.name}",
-                    name = entry.nameWithoutExtension,
+                    url = "${dir.name}/${entry.name}",
+                    name = if (entry.isDirectory) entry.name else entry.nameWithoutExtension,
                     number = (index + 1).toFloat(),
                 )
             }
     }
 
-    override suspend fun pages(chapter: SChapter): List<SPage> = withContext(Dispatchers.IO) {
-        val entry = File(shelf(), chapter.url)
+    private fun privatePages(entry: File): List<SPage> {
         val files = when {
-            entry.isDirectory -> imagesIn(entry)
-            entry.isArchive() -> extract(entry)
+            entry.isDirectory -> ArchiveExtractor.imagesIn(entry)
+            entry.isArchive() -> extractArchive(entry)
             else -> emptyList()
         }
-        files.mapIndexed { index, file -> SPage(index = index, url = Uri.fromFile(file).toString()) }
+        return files.mapIndexed { index, file ->
+            SPage(index = index, url = Uri.fromFile(file).toString())
+        }
     }
 
     private fun shelf(): File {
@@ -83,15 +126,8 @@ class LocalSource(private val context: Context) : Source {
         return File(base, "shelf").apply { if (!exists()) mkdirs() }
     }
 
-    private fun coverOf(dir: File): File? = imagesIn(dir).firstOrNull()
-
-    private fun imagesIn(dir: File): List<File> =
-        dir.listFiles()
-            .orEmpty()
-            .filter { it.isFile && it.extension.lowercase() in IMAGE_EXTENSIONS }
-            .sortedBy { it.name.lowercase() }
-
-    private fun File.isArchive(): Boolean = extension.lowercase() in ARCHIVE_EXTENSIONS
+    private fun File.isArchive(): Boolean =
+        extension.lowercase() in ArchiveExtractor.ARCHIVE_EXTENSIONS
 
     private fun File.isChapter(): Boolean = isDirectory || isArchive()
 
@@ -99,46 +135,17 @@ class LocalSource(private val context: Context) : Source {
      * Extracts an archive once into the cache and reuses it afterwards. Bounded on
      * both entries and bytes: a hostile or corrupt zip must not fill the device.
      */
-    private fun extract(archive: File): List<File> {
-        val target = File(context.cacheDir, "shelf/${archive.nameWithoutExtension}-${archive.length()}")
-        if (target.isDirectory) {
-            val cached = imagesIn(target)
-            if (cached.isNotEmpty()) return cached
-        }
-        target.deleteRecursively()
-        target.mkdirs()
-
-        return try {
-            ZipFile(archive).use { zip ->
-                var written = 0L
-                var count = 0
-                zip.entries().asSequence()
-                    .filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS }
-                    .take(MAX_ENTRIES)
-                    .forEach { entry ->
-                        if (written >= MAX_BYTES) return@forEach
-                        val out = File(target, File(entry.name).name.substringAfterLast('/'))
-                        zip.getInputStream(entry).use { input ->
-                            out.outputStream().use { output -> written += input.copyTo(output) }
-                        }
-                        count++
-                    }
-                if (count == 0) emptyList() else imagesIn(target)
-            }
-        } catch (e: Exception) {
-            target.deleteRecursively()
-            emptyList()
-        }
+    private fun extractArchive(archive: File): List<File> {
+        val target = File(
+            context.cacheDir,
+            "shelf/${archive.nameWithoutExtension}-${archive.length()}",
+        )
+        val reused = ArchiveExtractor.imagesIn(target)
+        if (reused.isNotEmpty()) return reused
+        return ArchiveExtractor.extract(archive, target)
     }
 
     companion object {
         const val ID = "local"
-
-        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "avif")
-        private val ARCHIVE_EXTENSIONS = setOf("cbz", "zip")
-
-        /** A single archive cannot contribute more than this to the reader. */
-        private const val MAX_ENTRIES = 500
-        private const val MAX_BYTES = 400L * 1024 * 1024
     }
 }

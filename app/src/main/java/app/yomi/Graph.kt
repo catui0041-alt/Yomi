@@ -7,6 +7,7 @@ import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.source.SourceRegistry
 import app.yomi.source.local.LocalSource
+import app.yomi.source.local.ShelfLocation
 
 /**
  * Manual dependency container, initialised once from [YomiApplication].
@@ -21,6 +22,7 @@ object Graph {
     private var localSource: LocalSource? = null
     private var registry: SourceRegistry? = null
     private var readerSettingsStore: ReaderSettingsStore? = null
+    private var shelfLocationStore: ShelfLocation? = null
 
     val library: LibraryRepository
         get() {
@@ -34,7 +36,9 @@ object Graph {
         if (database != null) return
         val appContext = context.applicationContext
         database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db").build()
-        val local = LocalSource(appContext)
+        val shelfLocation = ShelfLocation(appContext)
+        shelfLocationStore = shelfLocation
+        val local = LocalSource(appContext, shelfLocation)
         localSource = local
         registry = SourceRegistry(listOf(local))
         // Read before the first frame: a saved RTL chapter must not flash LTR.
@@ -47,4 +51,7 @@ object Graph {
 
     val readerSettings: ReaderSettingsStore
         get() = requireNotNull(readerSettingsStore) { "Graph not initialised" }
+
+    val shelfLocation: ShelfLocation
+        get() = requireNotNull(shelfLocationStore) { "Graph not initialised" }
 }

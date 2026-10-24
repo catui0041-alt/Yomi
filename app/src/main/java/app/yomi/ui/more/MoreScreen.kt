@@ -1,5 +1,10 @@
 package app.yomi.ui.more
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,14 +16,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import app.yomi.BuildConfig
 import app.yomi.Graph
 import app.yomi.design.YCard
+import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.YSectionHeader
 import app.yomi.design.YTopBar
@@ -32,6 +43,30 @@ import app.yomi.design.YTopBar
  */
 @Composable
 fun MoreScreen() {
+    val context = LocalContext.current
+    val chosenTree by Graph.shelfLocation.tree.collectAsState()
+
+    val chooseFolder = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }.onSuccess {
+                Graph.shelfLocation.useTree(uri)
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    "That folder cannot be kept across restarts; choose another.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(start = YSpace.gutter, end = YSpace.gutter, bottom = YSpace.pageBottom),
         modifier = Modifier
@@ -84,8 +119,31 @@ fun MoreScreen() {
                 )
                 Spacer(Modifier.height(YSpace.sm))
                 Text(
-                    text = "App-private. No storage permission is requested, and no file " +
-                        "leaves the device.",
+                    text = if (chosenTree == null) {
+                        "App-private. No storage permission is requested, and no file " +
+                            "leaves the device."
+                    } else {
+                        "Read in place through the system picker. Only archives are cached " +
+                            "temporarily while reading; nothing is uploaded."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(YSpace.md))
+                ShelfAction(
+                    label = if (chosenTree == null) "Choose a folder" else "Choose another folder",
+                    onClick = { chooseFolder.launch(null) },
+                )
+                if (chosenTree != null) {
+                    Spacer(Modifier.height(YSpace.xs))
+                    ShelfAction(
+                        label = "Use the app folder",
+                        onClick = { Graph.shelfLocation.clear() },
+                    )
+                }
+                Spacer(Modifier.height(YSpace.sm))
+                Text(
+                    text = "After changing the folder, scan the shelf from Library.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -96,8 +154,9 @@ fun MoreScreen() {
             YSectionHeader(title = "Reader")
             YCard {
                 Text(
-                    text = "Vertical and horizontal layouts, progress saved per chapter, " +
-                        "chapter marked read only on the last page.",
+                    text = "Vertical and horizontal layouts, right-to-left manga, two-page " +
+                        "spreads in landscape, progress saved per chapter, and a chapter " +
+                        "marked read only on its last page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -123,4 +182,17 @@ fun MoreScreen() {
             }
         }
     }
+}
+
+@Composable
+private fun ShelfAction(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(YRadius.control))
+            .clickable(onClick = onClick)
+            .padding(vertical = YSpace.xs),
+    )
 }

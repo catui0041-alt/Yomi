@@ -48,22 +48,25 @@ class ShelfImporter(
 
     /** Saves one title (and its chapters) and returns its row id plus chapter count. */
     suspend fun save(manga: SManga, inLibrary: Boolean): Pair<Long, Int> {
-        val id = mangaId(source.id, manga.url)
+        // A SAF listing is cheap and has no cover; details fills it once, here,
+        // instead of issuing a query for every row the user scrolls past.
+        val detailed = source.details(manga)
+        val id = mangaId(source.id, detailed.url)
         library.saveManga(
             MangaEntity(
                 id = id,
                 sourceId = source.id,
-                url = manga.url,
-                title = manga.title,
-                coverUrl = manga.coverUrl,
-                author = manga.author,
-                description = manga.description,
+                url = detailed.url,
+                title = detailed.title,
+                coverUrl = detailed.coverUrl,
+                author = detailed.author,
+                description = detailed.description,
                 inLibrary = inLibrary,
             ),
         )
         if (inLibrary) library.setInLibrary(id, true)
 
-        val chapters = source.chapters(manga).map {
+        val chapters = source.chapters(detailed).map {
             ChapterEntity(
                 mangaId = id,
                 url = it.url,

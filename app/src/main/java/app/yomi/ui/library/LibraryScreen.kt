@@ -1,5 +1,8 @@
 package app.yomi.ui.library
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import app.yomi.Graph
 import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
@@ -54,6 +59,7 @@ import kotlinx.coroutines.withContext
 fun LibraryScreen(onOpen: (Long) -> Unit) {
     val titles by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val importer = remember { ShelfImporter(Graph.local(), Graph.library) }
 
     var busy by remember { mutableStateOf(false) }
@@ -82,6 +88,26 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
         }
     }
 
+    val chooseFolder = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            val kept = runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }.isSuccess
+
+            if (kept) {
+                Graph.shelfLocation.useTree(uri)
+                scan()
+            } else {
+                report = "That folder cannot be kept across restarts; choose another."
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = YSize.coverWidth),
@@ -101,6 +127,11 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                     title = "Library",
                     subtitle = subtitleFor(titles.size, busy),
                     actions = {
+                        YIconButton(
+                            icon = Icons.Rounded.FolderOpen,
+                            label = "Choose shelf folder",
+                            onClick = { chooseFolder.launch(null) },
+                        )
                         YIconButton(
                             icon = Icons.Rounded.Refresh,
                             label = "Scan shelf",
@@ -144,7 +175,8 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     YEmptyState(
                         title = "Nothing on the shelf yet",
-                        body = "One folder per title, images or .cbz inside, then scan. " +
+                        body = "Pick the folder that holds your manga — one folder per title, " +
+                            "images or .cbz inside — or put files in the app shelf and scan. " +
                             "Nothing leaves this device.",
                         actionLabel = if (busy) "Scanning…" else "Scan the shelf",
                         onAction = scan,
