@@ -1,0 +1,19 @@
+# Yomi release rules.
+#
+# Kept deliberately short: Room, Coil and Compose each ship consumer rules, and
+# rules copied "just in case" tend to outlive the reason they were added and
+# quietly keep code that shrinking should have removed.
+
+# Keep annotations: Room reads them at runtime for generated code.
+-keepattributes *Annotation*
+
+# Room's generated implementations are referenced through the abstract class
+# name; the database class itself must survive verbatim.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Entities are instantiated reflectively by generated adapters.
+-keep @androidx.room.Entity class * { *; }
+
+# Coil decodes through interfaces it looks up by name.
+-keep class coil.** { *; }
+-dontwarn coil.**
