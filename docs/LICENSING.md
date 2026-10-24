@@ -17,6 +17,7 @@
 | AndroidX Test JUnit 1.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | Compose UI Test JUnit4 1.9.4 (BOM 2025.10.01، اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | UIAutomator 2.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لتفاعل منتقي SAF على المحاكي |
+| Error Prone annotations 2.36.0 (اختبارات فقط) | Apache-2.0 | تعريفات annotations التي يحتاجها R8 لحزمة AndroidX Test |
 | ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |
 
@@ -40,6 +41,11 @@
 ملف BOM نفسه يربط UI Test بالإصدار 1.9.4. رخصة إجراء المحاكي في
 [مستودعه](https://github.com/ReactiveCircus/android-emulator-runner/blob/a421e43855164a8197daf9d8d40fe71c6996bb0d/LICENSE).
 الاستخدام اعتماد أدوات اختبار دون نسخ شيفرتها؛ تظل إشعاراتها ورخصها محفوظة.
+
+رخصة Error Prone annotations 2.36.0 مؤكدة من
+[POM الرسمي](https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.36.0/error_prone_annotations-2.36.0.pom)
+بتاريخ 2026-10-24. الاعتماد لحزمة الاختبار وحدها؛ يعالج التعريفات المفقودة التي
+أظهرها تشغيل `40102975079` دون تعطيل التصغير أو تجاهل خطأ R8.
 
 | المشروع | الرخصة | الدليل |
 |---|---|---|

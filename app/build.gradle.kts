@@ -127,4 +127,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
+    // AndroidX Test references these annotations but omits them from its POM.
+    // R8 needs the definitions when shrinking the release instrumentation APK.
+    androidTestImplementation(libs.errorprone.annotations)
 }

@@ -54,6 +54,7 @@
 | AndroidX Test JUnit | 1.3.0 | Apache-2.0 | تكامل AndroidJUnit4 |
 | Compose UI Test JUnit4 | 1.9.4 (BOM 2025.10.01) | Apache-2.0 | فحص الواجهة والتفاعل |
 | UIAutomator | 2.3.0 | Apache-2.0 | التفاعل مع منتقي ملفات Android الحقيقي |
+| Error Prone annotations | 2.36.0 | Apache-2.0 | تعريفات يحتاجها تصغير AndroidX Test بـR8 |
 
 إجراء المحاكي في CI: `ReactiveCircus/android-emulator-runner` مثبت على
 `a421e43855164a8197daf9d8d40fe71c6996bb0d` (Apache-2.0).

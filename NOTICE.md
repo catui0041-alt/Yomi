@@ -41,6 +41,7 @@ inside a closed-source application.
 | AndroidX Test JUnit 1.3.0 (`androidx.test.ext:junit`) | Apache-2.0 |
 | Compose UI Test JUnit4 1.9.4 (`androidx.compose.ui:ui-test-junit4`, BOM 2025.10.01) | Apache-2.0 |
 | UIAutomator 2.3.0 (`androidx.test.uiautomator:uiautomator`) | Apache-2.0 |
+| Error Prone annotations 2.36.0 (`com.google.errorprone:error_prone_annotations`, test APK only) | Apache-2.0 |
 
 ## Original assets
 
