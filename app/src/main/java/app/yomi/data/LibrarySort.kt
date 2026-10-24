@@ -24,4 +24,5 @@ fun sortLibrary(items: List<MangaEntity>, sort: LibrarySort): List<MangaEntity> 
         )
     }
 
-private val TITLE_ORDER = compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+private val TITLE_ORDER: Comparator<MangaEntity> =
+    compareBy(String.CASE_INSENSITIVE_ORDER) { manga -> manga.title }
