@@ -18,7 +18,7 @@
 | Compose UI Test JUnit4 1.9.4 (BOM 2025.10.01، اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | UIAutomator 2.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لتفاعل منتقي SAF على المحاكي |
 | Error Prone annotations 2.36.0 (اختبارات فقط) | Apache-2.0 | تعريفات annotations التي يحتاجها R8 لحزمة AndroidX Test |
-| AndroidX Tracing 1.3.0 (اختبارات فقط) | Apache-2.0 | فئة `androidx.tracing.Trace` التي يستدعيها AndroidJUnitRunner عند بدء العملية |
+| AndroidX Tracing 1.2.0 (اختبارات فقط) | Apache-2.0 | فئة `androidx.tracing.Trace` التي يستدعيها AndroidJUnitRunner عند بدء العملية |
 | Keiyoushi: Comic Fury 1.6.0، Pepper&Carrot 1.6.0، Webtoons 1.6.2 | Apache-2.0 | APKs اختبار خارجية مثبتة بالبصمة؛ تُنزّل على GitHub فقط ولا تُوزّع مع Yomi |
 | ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |

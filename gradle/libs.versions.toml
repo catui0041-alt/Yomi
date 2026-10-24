@@ -20,7 +20,9 @@ uiautomator = "2.3.0"
 errorProneAnnotations = "2.36.0"
 # AndroidJUnitRunner 1.7.0 calls androidx.tracing.Trace but the class is absent
 # from the R8-shrunk release instrumentation APK unless it is declared directly.
-tracing = "1.3.0"
+# 1.2.0 is the version already resolved for releaseRuntimeClasspath by core-ktx;
+# androidTest uses consistent resolution and cannot accept a higher version.
+tracing = "1.2.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

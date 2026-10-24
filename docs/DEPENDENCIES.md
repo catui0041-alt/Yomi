@@ -55,7 +55,7 @@
 | Compose UI Test JUnit4 | 1.9.4 (BOM 2025.10.01) | Apache-2.0 | فحص الواجهة والتفاعل |
 | UIAutomator | 2.3.0 | Apache-2.0 | التفاعل مع منتقي ملفات Android الحقيقي |
 | Error Prone annotations | 2.36.0 | Apache-2.0 | تعريفات يحتاجها تصغير AndroidX Test بـR8 |
-| AndroidX Tracing | 1.3.0 | Apache-2.0 | `androidx.tracing.Trace` مطلوب عند إقلاع AndroidJUnitRunner في APK الاختبار |
+| AndroidX Tracing | 1.2.0 | Apache-2.0 | `androidx.tracing.Trace` مطلوب عند إقلاع AndroidJUnitRunner في APK الاختبار؛ الإصدار يطابق `releaseRuntimeClasspath` |
 | Keiyoushi Comic Fury / Pepper&Carrot / Webtoons | 1.6.0 / 1.6.0 / 1.6.2 | Apache-2.0 | APKs جرد M2 على GitHub؛ المصدر والبصمة في `compatibility/fixtures.json` |
 
 إجراء المحاكي في CI: `ReactiveCircus/android-emulator-runner` مثبت على
