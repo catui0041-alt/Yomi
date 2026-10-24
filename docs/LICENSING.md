@@ -18,6 +18,7 @@
 | Compose UI Test JUnit4 1.9.4 (BOM 2025.10.01، اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | UIAutomator 2.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لتفاعل منتقي SAF على المحاكي |
 | Error Prone annotations 2.36.0 (اختبارات فقط) | Apache-2.0 | تعريفات annotations التي يحتاجها R8 لحزمة AndroidX Test |
+| Keiyoushi: Comic Fury 1.6.0، Pepper&Carrot 1.6.0، Webtoons 1.6.2 | Apache-2.0 | APKs اختبار خارجية مثبتة بالبصمة؛ تُنزّل على GitHub فقط ولا تُوزّع مع Yomi |
 | ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |
 
@@ -56,8 +57,8 @@
 |---|---|---|
 | Mihon | Apache-2.0 | `raw.githubusercontent.com/mihonapp/mihon/main/LICENSE` |
 | Komikku | Apache-2.0 | GitHub License API: `komikku-app/komikku` → Apache License 2.0 |
-| mihonapp/extensions-lib (يُحوَّل إلى `tachiyomix`) | مجلد `library`: Apache-2.0؛ المستودع ككل MPL-2.0 | `LICENSE-APACHE` في المستودع + README |
-| keiyoushi/extensions-source | Apache-2.0 | README المستودع |
+| mihonapp/tachiyomix 1.6.0 | Apache-2.0 في النسخة المحددة | [LICENSE عند `4e1ff5957ae025dc8c9e900cb5d23f9ace5bbadb`](https://github.com/mihonapp/tachiyomix/blob/4e1ff5957ae025dc8c9e900cb5d23f9ace5bbadb/LICENSE) وREADME عند المراجعة نفسها |
+| keiyoushi/extensions-source | Apache-2.0 | ملفات LICENSE في المراجعات الثلاث المثبتة أدناه |
 
 **الخلاصة المهمة**: Mihon وKomikku **ليستا GPL** كما يُشاع. كلتاهما Apache-2.0،
 أي أن التطبيق المغلق المصدر يمكنه — قانونيًا — استخدام كود منهما بشرط الإشعارات.
@@ -66,17 +67,27 @@
 
 ### ماذا يعني هذا لنظام الإضافات
 
-- إضافة Mihon هي APK مستقل ينفّذ واجهة من `extensions-lib` (Apache-2.0).
+- إضافة Mihon هي APK مستقل يستعمل عقد API محددًا؛ هدف M2 هو TachiyomiX 1.6.
 - تحميلها من تطبيق مغلق ممكن تقنيًا وقانونيًا عبر محوّل يُترجم واجهتنا إلى
   واجهتها، بشرط عدم نسخ كود تطبيق Mihon نفسه.
-- ما زال العائق العملي: إصدار الـAPI، وتوقيع الإضافات، والسياسة. لذلك يبقى
-  «التوافق» مرحلة لاحقة، وليس أساس البنية (انظر `ARCHITECTURE.md §7`).
+- التوافق Mihon-first أولوية M2، مع محوّل مستقل لا يغيّر نماذج Yomi. نجاحه
+  يتطلب تشغيلًا فعليًا وتوثيقًا للـAPI والتوقيع والتبعيات؛ انظر `COMPATIBILITY.md`.
 
-### MPL-2.0 في مستودع extensions-lib
+### تصحيح مرجع TachiyomiX وتدقيق عينات M2
 
-MPL التزام على مستوى **الملف**: تعديل ملف MPL يجب نشر تعديله، لكن ربطه بتطبيق
-أكبر (مغلق) مسموح. عمليًا: نعتمد فقط على الحزمة المنشورة تحت Apache-2.0، ولا
-نعدّل ملفات MPL. إن احتجنا لاحقًا نسخ ملف MPL، يُوثَّق هنا قبل الدمج.
+وصف MPL/Apache القديم في هذا الملف و`PLAN.md §15.3` لا يصف المراجعة 1.6.0
+المثبتة أعلاه: ملف LICENSE وREADME فيها يحددان Apache-2.0. هذا استنتاج يخص
+تلك المراجعة، ولا يعمم على إصدارات أو ملفات أخرى. المكتبة Stub وليست تنفيذ مضيف.
+
+فُحصت ملفات LICENSE مباشرة بتاريخ 2026-10-24 عند مراجعات مصدر حزم الاختبار:
+
+- [Comic Fury — `24bc6c2db723bf40d62c8b708d83bcd87b46dd17`](https://github.com/keiyoushi/extensions-source/blob/24bc6c2db723bf40d62c8b708d83bcd87b46dd17/LICENSE).
+- [Pepper&Carrot — `bdcf84f1c687e1074a1b3099daaf48f3f9d71e22`](https://github.com/keiyoushi/extensions-source/blob/bdcf84f1c687e1074a1b3099daaf48f3f9d71e22/LICENSE).
+- [Webtoons — `4c8cda759ae7f9948fecacb5eec2b47b011ccf51`](https://github.com/keiyoushi/extensions-source/blob/4c8cda759ae7f9948fecacb5eec2b47b011ccf51/LICENSE).
+
+الحزم تُستخدم دون تعديل كعينات CI فقط. رخصة كود الإضافة لا ترخص صور الموقع؛
+تقتصر التجربة على المحتوى العام المسموح، ولا تدخل الصور المستودع أو APK Yomi.
+Pepper&Carrot منشور تحت [CC-BY 4.0 من David Revoy](https://www.peppercarrot.com/en/license/index.html).
 
 ## 3. المشروع المرجعي الخاص بالمالك
 

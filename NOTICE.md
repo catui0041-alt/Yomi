@@ -42,6 +42,7 @@ inside a closed-source application.
 | Compose UI Test JUnit4 1.9.4 (`androidx.compose.ui:ui-test-junit4`, BOM 2025.10.01) | Apache-2.0 |
 | UIAutomator 2.3.0 (`androidx.test.uiautomator:uiautomator`) | Apache-2.0 |
 | Error Prone annotations 2.36.0 (`com.google.errorprone:error_prone_annotations`, test APK only) | Apache-2.0 |
+| Keiyoushi Comic Fury 1.6.0, Pepper&Carrot 1.6.0, Webtoons 1.6.2 (pinned external APK fixtures in `compatibility/fixtures.json`; downloaded only on GitHub) | Apache-2.0 |
 
 ## Original assets
 
@@ -75,6 +76,7 @@ in `docs/LICENSING.md`.
 - Mihon — Apache-2.0
 - Komikku — Apache-2.0
 - TachiyomiSY and related forks — Apache-2.0
+- TachiyomiX 1.6.0 (`4e1ff5957ae025dc8c9e900cb5d23f9ace5bbadb`) — Apache-2.0; ABI reference for the separate M2 experiment
 - MaxManager / `optmize-main` (the owner's own project) — proprietary, studied
   for design tokens and interaction patterns only
 

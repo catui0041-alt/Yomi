@@ -1,0 +1,108 @@
+"""Inspect pinned real extension APKs on GitHub, before any dynamic loading."""
+
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+
+
+def command(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+def download(fixture, folder):
+    url = fixture["url"]
+    if not url.startswith("https://github.com/keiyoushi/extensions/releases/download/"):
+        raise ValueError("Unexpected fixture origin")
+    request = urllib.request.Request(url, headers={"User-Agent": "Yomi-M2-inventory"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if urllib.parse.urlsplit(response.url).scheme != "https":
+            raise ValueError("Fixture download left HTTPS")
+        data = response.read(fixture["size"] + 1)
+    if len(data) != fixture["size"]:
+        raise ValueError(f"{fixture['key']}: size mismatch")
+    if hashlib.sha256(data).hexdigest() != fixture["sha256"]:
+        raise ValueError(f"{fixture['key']}: SHA-256 mismatch")
+    path = folder / f"{fixture['key']}.apk"
+    path.write_bytes(data)
+    return path
+
+
+def main():
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("Run this inventory on GitHub Actions only")
+    lock = json.loads(pathlib.Path("compatibility/fixtures.json").read_text())
+    output = pathlib.Path("build/compatibility/inventory")
+    output.mkdir(parents=True, exist_ok=True)
+    downloads = pathlib.Path("build/compatibility/apks")
+    downloads.mkdir(parents=True, exist_ok=True)
+    sdk = pathlib.Path(os.environ["ANDROID_HOME"])
+    apksigner = sdk / "build-tools/37.0.0/apksigner"
+    apkanalyzer = shutil.which("apkanalyzer") or str(next(sdk.glob("cmdline-tools/*/bin/apkanalyzer")))
+    android = "{http://schemas.android.com/apk/res/android}"
+    reports = []
+    for fixture in lock["extensions"]:
+        apk = download(fixture, downloads)
+        signature = command(str(apksigner), "verify", "--verbose", "--print-certs", str(apk))
+        (output / f"{fixture['key']}-signature.txt").write_text(signature)
+        certificates = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})", signature)
+        if len(certificates) != 1:
+            raise ValueError("Expected one current signing certificate")
+        pinned = fixture["certificateSha256"]
+        if pinned is not None and certificates[0] != pinned:
+            raise ValueError(f"{fixture['key']}: certificate mismatch")
+
+        manifest = command(apkanalyzer, "manifest", "print", str(apk))
+        (output / f"{fixture['key']}-manifest.xml").write_text(manifest)
+        root = ET.fromstring(manifest)
+        if root.get("package") != fixture["packageName"]:
+            raise ValueError("Package identity mismatch")
+        if root.get(android + "versionName") != fixture["versionName"]:
+            raise ValueError("Version name mismatch")
+        if int(root.get(android + "versionCode")) != fixture["versionCode"]:
+            raise ValueError("Version code mismatch")
+        features = [node.get(android + "name") for node in root.findall("uses-feature")]
+        if "tachiyomi.extension" not in features:
+            raise ValueError("Missing extension feature")
+        metadata = {
+            node.get(android + "name"): node.get(android + "value")
+            for node in root.findall("application/meta-data")
+        }
+        if metadata.get("tachiyomix.extensionLib") != lock["api"]:
+            raise ValueError("Extension API mismatch")
+        if not metadata.get("tachiyomi.extension.class"):
+            raise ValueError("Missing source entry point")
+        with zipfile.ZipFile(apk) as archive:
+            native = [name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")]
+            if native:
+                raise ValueError("Native extension code is outside the M2 probe")
+        defined = command(apkanalyzer, "dex", "packages", "--defined-only", str(apk))
+        (output / f"{fixture['key']}-dex.txt").write_text(defined)
+        references = command(apkanalyzer, "dex", "packages", str(apk))
+        (output / f"{fixture['key']}-dex-references.txt").write_text(references)
+        abi = command(apkanalyzer, "dex", "code", "--class", "keiyoushi.source.KeiSource", str(apk))
+        (output / f"{fixture['key']}-keisource.txt").write_text(abi)
+        report = {
+            **fixture,
+            "certificateSha256": certificates[0],
+            "certificatePreviouslyPinned": pinned is not None,
+            "metadata": metadata,
+            "permissions": [node.get(android + "name") for node in root.findall("uses-permission")],
+            "inventory": "PASS",
+            "runtime": "NOT_RUN",
+        }
+        reports.append(report)
+        print(json.dumps(report, ensure_ascii=False))
+    (output / "inventory.json").write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n")
+    print("Inventory verified for three APKs; no extension code was executed. EXIT=0")
+
+
+if __name__ == "__main__":
+    main()

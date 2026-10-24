@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "api": "1.6",
+  "apiReference": "https://github.com/mihonapp/tachiyomix/tree/4e1ff5957ae025dc8c9e900cb5d23f9ace5bbadb",
+  "indexRevision": "6d666b4f2beba067f8aa0ca98946cc6cb7fc589d",
+  "extensions": [
+    {
+      "key": "comicfury",
+      "category": "html",
+      "packageName": "eu.kanade.tachiyomi.extension.all.comicfury",
+      "versionName": "1.6.0",
+      "versionCode": 106000,
+      "sourceId": "6251704791239468278",
+      "language": "en",
+      "url": "https://github.com/keiyoushi/extensions/releases/download/24bc6c2/tachiyomi-all.comicfury-v1.6.0.apk",
+      "size": 44343,
+      "sha256": "526500f49ba9a016675439e538fbbfd92cdf35047e806c0156c4d4ab24a4a92a",
+      "certificateSha256": null,
+      "sourceRevision": "24bc6c2db723bf40d62c8b708d83bcd87b46dd17",
+      "sourcePath": "src/all/comicfury",
+      "license": "Apache-2.0"
+    },
+    {
+      "key": "peppercarrot",
+      "category": "json-and-preferences",
+      "packageName": "eu.kanade.tachiyomi.extension.all.peppercarrot",
+      "versionName": "1.6.0",
+      "versionCode": 106000,
+      "sourceId": "279282683217001983",
+      "language": "all",
+      "url": "https://github.com/keiyoushi/extensions/releases/download/bdcf84f/tachiyomi-all.peppercarrot-v1.6.0.apk",
+      "size": 86475,
+      "sha256": "35da79ec3ef0561c238281862e27a905cc0b1403de62be9744e8a2000b39c026",
+      "certificateSha256": null,
+      "sourceRevision": "bdcf84f1c687e1074a1b3099daaf48f3f9d71e22",
+      "sourcePath": "src/all/peppercarrot",
+      "license": "Apache-2.0"
+    },
+    {
+      "key": "webtoons",
+      "category": "headers-and-session",
+      "packageName": "eu.kanade.tachiyomi.extension.all.webtoons",
+      "versionName": "1.6.2",
+      "versionCode": 106002,
+      "sourceId": "2522335540328470744",
+      "language": "en",
+      "url": "https://github.com/keiyoushi/extensions/releases/download/4c8cda7/tachiyomi-all.webtoons-v1.6.2.apk",
+      "size": 62811,
+      "sha256": "8a9842dc5db97f9d3939a35eb819b154d5805a5338f5e35706d62bd3f0476079",
+      "certificateSha256": null,
+      "sourceRevision": "4c8cda759ae7f9948fecacb5eec2b47b011ccf51",
+      "sourcePath": "src/all/webtoons",
+      "license": "Apache-2.0"
+    }
+  ]
+}
