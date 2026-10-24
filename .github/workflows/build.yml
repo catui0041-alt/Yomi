@@ -112,7 +112,20 @@ jobs:
           sh gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --console=plain
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+          APK=app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+          for dex in $(unzip -Z1 "$APK" | grep -E '^classes.*dex$'); do
+            unzip -p "$APK" "$dex" | strings | grep -i 'androidx/tracing' | head -3
+          done
           echo "EXIT=0"
+
+      - name: Upload instrumentation APK on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumentation-apk-${{ matrix.locale }}
+          path: app/build/outputs/apk/androidTest/release/*.apk
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Enable KVM
         run: |

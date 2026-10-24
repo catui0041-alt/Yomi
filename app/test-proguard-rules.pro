@@ -5,7 +5,13 @@
 # Keep this exception in the instrumentation APK, not the application's rules.
 -dontwarn javax.lang.model.element.Modifier
 
-# AndroidJUnitRunner.onCreate resolves androidx.tracing.Trace at runtime.
-# Without this keep rule the class is absent from the shrunk test APK and the
-# instrumentation process crashes before any test starts.
+# The instrumentation APK is not distributed. Minifying it created a gap: the
+# runner referenced androidx.tracing.Trace, but R8 removed the class from both
+# the application and the test APK. Keep the test APK unshrunk; the app under
+# test remains the signed, R8-shrunk release APK.
+-dontshrink
+-dontoptimize
+-dontobfuscate
+
+# Keep this if test-APK shrinking is ever re-enabled.
 -keep class androidx.tracing.** { *; }
