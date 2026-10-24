@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yomi mark: a reading strip with the position marker at its foot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F4F5F7"
+        android:pathData="M44,24h20a8,8 0 0,1 8,8v44a8,8 0 0,1 -8,8h-20a8,8 0 0,1 -8,-8v-44a8,8 0 0,1 8,-8z" />
+    <path
+        android:fillColor="#0B0C0F"
+        android:pathData="M46,44h16v3h-16z" />
+    <path
+        android:fillColor="#0B0C0F"
+        android:pathData="M46,54h11v3h-11z" />
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M54,60a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z" />
+</vector>

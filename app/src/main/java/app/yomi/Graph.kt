@@ -1,0 +1,43 @@
+package app.yomi
+
+import android.content.Context
+import androidx.room.Room
+import app.yomi.data.LibraryRepository
+import app.yomi.data.YomiDatabase
+import app.yomi.source.SourceRegistry
+import app.yomi.source.local.LocalSource
+
+/**
+ * Manual dependency container, initialised once from [YomiApplication].
+ *
+ * A DI framework earns its place at hundreds of bindings; at this size it would
+ * add a compiler plugin and a build step to hide nine lines. Swapping it in later
+ * touches this file only.
+ */
+object Graph {
+
+    private var database: YomiDatabase? = null
+    private var localSource: LocalSource? = null
+    private var registry: SourceRegistry? = null
+
+    val library: LibraryRepository
+        get() {
+            val db = requireNotNull(database) { "Graph.init() must run before the UI" }
+            return cache ?: LibraryRepository(db.dao()).also { cache = it }
+        }
+
+    private var cache: LibraryRepository? = null
+
+    fun init(context: Context) {
+        if (database != null) return
+        val appContext = context.applicationContext
+        database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db").build()
+        val local = LocalSource(appContext)
+        localSource = local
+        registry = SourceRegistry(listOf(local))
+    }
+
+    fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
+
+    fun sources(): SourceRegistry = requireNotNull(registry) { "Graph not initialised" }
+}
