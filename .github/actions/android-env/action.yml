@@ -1,8 +1,9 @@
 name: Android build environment
 description: JDK 17, the Android SDK packages Yomi compiles against, and Gradle with its cache.
 
-# One place for the toolchain that the unit-test, UI and release jobs all need.
-# Bump a build-tools or platform version here and every job follows.
+# One place for the toolchain that the unit-test, instrumentation-compile and
+# release jobs all need. Bump a build-tools or platform version here and every
+# job follows.
 
 runs:
   using: composite

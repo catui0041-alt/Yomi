@@ -12,12 +12,14 @@ android {
     namespace = "app.yomi"
     compileSdk = 37
 
-    // The release variant is what users install and it stays R8-shrunk. The UI
-    // job builds this same signed variant with -PyomiUiTest=true for one reason:
-    // the unshrunk instrumentation APK resolves Room, Compose and app classes by
-    // their Kotlin names, which R8 legitimately removes from the distributed
-    // artifact. Testing an unminified release configuration is deterministic;
-    // keeping dozens of library internals in the shipped APK is not.
+    // The release variant is what users install and it stays R8-shrunk. A manual
+    // emulator run builds this same signed variant with -PyomiUiTest=true for one
+    // reason: the unshrunk instrumentation APK resolves Room, Compose and app
+    // classes by their Kotlin names, which R8 legitimately removes from the
+    // distributed artifact. Testing an unminified release configuration is
+    // deterministic; keeping dozens of library internals in the shipped APK is
+    // not. CI compiles these sources but does not run them; docs/CI.md explains
+    // the manual path.
     val uiTestBuild = providers.gradleProperty("yomiUiTest").orNull == "true"
 
     defaultConfig {
@@ -73,7 +75,7 @@ android {
         }
     }
 
-    // The emulator exercises the signed, R8-shrunk release variant too.
+    // Manual emulator runs use the release variant, built with -PyomiUiTest=true.
     testBuildType = "release"
     testOptions.animationsDisabled = true
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")

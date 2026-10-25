@@ -3,11 +3,20 @@ name: Build
 # Every push and pull request builds on GitHub's runners. The phone is only for
 # editing and git: no Gradle, no tests, no APKs are built there.
 #
-# Parallel verification:
-#   1. Unit tests on the release variant (never a debug artifact).
+# The CI gate has two required jobs:
+#   1. Unit tests on the release variant (never a debug artifact). The
+#      instrumentation sources are compiled here so they stay ready for a
+#      manual emulator run, but they are not executed.
 #   2. An R8-shrunk release APK, signed with the keystore held in repository
 #      secrets and verified with apksigner before upload.
-#   3. Real release UI / SAF / Room tests on GitHub emulators in English and Arabic.
+#
+# The emulator journeys in app/src/androidTest are manual-only by the owner's
+# decision (2026-10-25). They are not a green gate and must not be reported as
+# one: the last run had two failing picker tests. See docs/CI.md.
+#
+# The toolchain (JDK, SDK packages, Gradle cache) lives in
+# .github/actions/android-env. docs/CI.md explains each job and where to look
+# when one fails.
 
 on:
   push:
@@ -30,26 +39,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # The runner already ships an SDK; setup-android@v3 tries to install the
-      # retired "tools" package and fails, so call sdkmanager directly.
-      - name: Install SDK packages
-        run: |
-          SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/android-env
 
       - name: Unit tests
         run: |
           sh gradlew :app:testReleaseUnitTest --console=plain
           python3 tools/ci_test_report.py app/build/test-results/testReleaseUnitTest
           echo "EXIT=0"
+
+      # The emulator journeys are manual-only, but their sources must keep
+      # compiling. This builds the instrumentation classes; it does not run
+      # them and does not sign an APK.
+      - name: Compile instrumentation sources (manual UI tests)
+        run: |
+          sh gradlew :app:compileReleaseAndroidTestJavaWithJavac --console=plain
+          echo "EXIT=0"
+
+      - name: Summarize unit tests
+        if: always()
+        run: python3 tools/ci_test_report.py --summary "Unit tests (release)" app/build/test-results/testReleaseUnitTest
 
       - name: Upload test report
         if: always()
@@ -72,115 +80,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  ui:
-    name: Release UI (${{ matrix.locale }}, API 35)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        locale: [en, ar]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Reserve disk space for the emulator
-        # API 35's userdata image needs over 7 GiB in addition to the SDK and
-        # Gradle cache. These preinstalled toolchains are unused by this job.
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
-          df -h "$HOME"
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install SDK packages
-        run: |
-          SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Decode signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.YOMI_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.YOMI_KEY_ALIAS }}
-        run: |
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/yomi-release.jks"
-          {
-            echo "YOMI_KEYSTORE_PATH=$RUNNER_TEMP/yomi-release.jks"
-            echo "YOMI_KEY_ALIAS=$KEY_ALIAS"
-          } >> "$GITHUB_ENV"
-
-      # Compile before starting the emulator so R8 does not compete for its RAM.
-      # This job tests the signed release *configuration* without R8, because the
-      # instrumentation APK resolves library classes by name. The separate
-      # release job builds and verifies the minified APK users install.
-      - name: Build release and instrumentation APKs
-        env:
-          YOMI_KEYSTORE_PASSWORD: ${{ secrets.YOMI_KEYSTORE_PASSWORD }}
-          YOMI_KEY_PASSWORD: ${{ secrets.YOMI_KEY_PASSWORD }}
-        run: |
-          sh gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --console=plain -PyomiUiTest=true
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
-          for apk in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk; do
-            echo "== $apk"
-            for dex in $(unzip -Z1 "$apk" | grep -E '^classes.*dex$'); do
-              unzip -p "$apk" "$dex" | strings | grep -i 'androidx/tracing' | head -3
-            done
-          done
-          echo "EXIT=0"
-
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Release user journeys
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        env:
-          YOMI_KEYSTORE_PASSWORD: ${{ secrets.YOMI_KEYSTORE_PASSWORD }}
-          YOMI_KEY_PASSWORD: ${{ secrets.YOMI_KEY_PASSWORD }}
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          ram-size: 2048M
-          disable-animations: true
-          disable-spellchecker: true
-          script: bash tools/ci_m1_ui.sh ${{ matrix.locale }}
-
-      - name: Upload instrumentation APK on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: instrumentation-apk-${{ matrix.locale }}
-          path: app/build/outputs/apk/androidTest/release/*.apk
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload UI reports and screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-ui-${{ matrix.locale }}
-          path: |
-            app/build/reports/androidTests/connected
-            app/build/outputs/androidTest-results/connected
-            build/ui-evidence
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Remove decoded keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/yomi-release.jks"
-
   release:
     name: Signed release APK (R8)
     runs-on: ubuntu-latest
@@ -188,20 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # The runner already ships an SDK; setup-android@v3 tries to install the
-      # retired "tools" package and fails, so call sdkmanager directly.
-      - name: Install SDK packages
-        run: |
-          SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/android-env
 
       - name: Decode signing keystore
         env:
