@@ -1,5 +1,85 @@
 # سجل التغييرات
 
+## M2-RUNTIME-GATES — 2026-10-25 (غير منشور)
+
+### أضيف
+
+- **مضيف توافق معزول** `:compatibility:host` (هوية `app.yomi.compat`، حزمة عيّنة
+  لا تُوزّع ولا تدخل APK Yomi): إعادة تنفيذ سطح TachiyomiX 1.6 الذي تحتاجه
+  الإضافات فعليًا — `HttpSource`, `CatalogueSource`/`SourceFactory`,
+  `NetworkHelper` (OkHttp 5 + Brotli/Zstd)، `NetworkHelper` عبر Injekt،
+  `SManga`/`SChapter`/`Page`/`FilterList`، و`await`/`awaitSuccess` للإضافات
+  المعلّقة. الاعتماديات مثبتة في `libs.versions.toml` ومحصورة بهذه الوحدة.
+- **سجل إضافات على الجهاز** `ExtensionRegistry`: نسخ الـAPK بعد التحقق من
+  SHA-256، تحميل بـ`DexClassLoader`، تعطيل/تفعيل/إزالة، وإعادة بناء الحالة من
+  التفضيلات. سجل مكتبة منفصل يثبت أن الإزالة لا تمس بيانات القراءة.
+- **بوابة تشغيل M2** `M2RuntimeTest` + `tools/ci_m2_runtime.sh` + وظيفة
+  `Runtime gates` في `compatibility.yml`: تثبيت العينات الثلاث على محاكي API 35،
+  ثم التحميل والتسجيل والشائع والتفاصيل والفصول والبحث وقائمة الصفحات وتنزيل
+  صورة حقيقية، ثم اختبار دورة الحياة.
+- `--stage` في `tools/ci_extension_inventory.py`: يضع الـAPKs المتحقق منها في
+  `compatibility/assets/` لتُحزم كأصول لـAPK الاختبار (المجلد مهمَل في git).
+- سطور ترخيص OkHttp/Brotli/Zstd (Apache-2.0)، jsoup (MIT)، Injekt (MIT)،
+  وAndroidX Preference/AppCompat (Apache-2.0) في `NOTICE.md` و`LICENSING.md`
+  و`DEPENDENCIES.md`؛ كلها في حزمة العيّنة فقط.
+
+### التحقق الخارجي
+
+- التشغيل [`40156385750`](https://github.com/PanditJi-9/yomi/actions/runs/40156385750)
+  على `141629e`: الوظيفة `Runtime gates (3 extensions, API 35)` انتهت بـ
+  `OK (4 tests)` و`EXIT=0`، وجرد الحزم ناجح في التشغيل نفسه. الأثر
+  `m2-runtime-evidence` يحمل `evidence.jsonl`.
+- النتائج: ClassLoader والتهيئة والتسجيل **PASS** للثلاث (Comic Fury 14 مصدرًا،
+  Pepper&Carrot 1، Webtoons 7)، ومطابقة `sourceId` لفهرس Keiyoushi **PASS**،
+  والشائع/التفاصيل/الفصول/الصفحات **PASS**، وصور حقيقية `200` بالبكسل:
+  Comic Fury 988,598 B (PNG)، Pepper&Carrot 76,481 B (JPEG)، Webtoons
+  160,456 B (JPEG) مع Referer صحيح. دورة التعطيل/التفعيل/التحميل البارد/الإزالة
+  مع بقاء سجل المكتبة **PASS**.
+- **ليس نجاحًا معمّمًا**: Pepper&Carrot يرفض البحث النصي بتصميم إضافته فسُجّل
+  `NOT_APPLICABLE`، و«التحميل البارد» إعادة بناء في كائن سجل جديد لا قتل عملية،
+  والبيئة محاكي API 35 لا هاتف. لم يتغير سلوك تطبيق Yomi في هذا الإصدار.
+
+### أصلح أثناء التشغيل
+
+- Android 14+ يرفض تحميل dex من ملف قابل للكتابة؛ نسخة الـAPK المثبتة تُجعل
+  للقراءة فقط قبل `DexClassLoader`.
+- أصول `androidTest` صارت تشير إلى `compatibility/assets` بدل `compatibility/`،
+  لأن Gradle 9 يرفض أن يكون ناتج بناء الوحدة مدخلاً لمهمة دمج الأصول.
+- انتظار محلّل أسماء المحاكي قبل اختبارات الشبكة، وإعادة محاولة محدودة لـDNS،
+  بعد فشل `UnknownHostException` في تشغيل سابق رغم سلامة تحميل الأصناف.
+
+## CI-UI-STABILITY — 2026-10-25 (غير منشور)
+
+### تغيّر
+
+- **اختبارات Release UI** (`M1UserJourneyTest`): فشل تشغيل 2026-10-25 كان في
+  كود الاختبار لا في التطبيق (التفاصيل في `docs/CI.md`).
+  - `waitFor` لا يعتبر استثناء «No compose hierarchies found» فشلًا أثناء توقف
+    `MainActivity` خلف منتقي النظام؛ يبقى مقيَّدًا بمهلة 20 ثانية.
+  - التنقل في المنتقي صار يعيد قراءة الشاشة كل دورة، وكل `.click()` على نتيجة
+    UiAutomator يمر عبر `awaitObject` الذي يذكر في الخطأ ما كانت الشاشة تعرضه.
+  - تُصفَّر بيانات DocumentsUI قبل اختباري المنتقي، ويُوقَف بعد كل اختبار.
+- **سير العمل**: الإعداد المكرر (JDK وحزم SDK وGradle) في ثلاث مهام انتقل إلى
+  `.github/actions/android-env`؛ مهلة Release UI من 45 إلى 30 دقيقة؛
+  `tools/ci_test_report.py --summary` يكتب الاختبارات الفاشلة في صفحة Summary؛
+  `ci_m1_ui.sh` يحفظ `logcat-crash.txt` و`logcat-picker.txt`.
+
+### أضيف
+
+- `restoreFromBackupFileKeepsChapterProgress`: نفس مسار الاستعادة (قراءة ← فك ←
+  `Graph.library.restore`) بلا منتقي. اختبار المنتقي الحقيقي باقٍ كما هو.
+- `docs/CI.md`: شرح المهام الثلاث وطريقة قراءة الفشل.
+
+### التحقق
+
+- `actionlint` على `build.yml` و`compatibility.yml`: بلا ملاحظات. سكربت التقرير
+  جُرِّب على ملفات JUnit XML نموذجية: البوابة تفشل عند الإخفاق وعند غياب التقارير
+  كما كانت، ووضع `--summary` لا يغيّر نتيجة المهمة.
+- **لم يُبنَ ولم يُشغَّل شيء من تعديلات Kotlin/Java** (لا Gradle هنا بحكم
+  `AGENTS.md`). لا يُعلن أن Release UI صارت خضراء قبل قراءة سجل تشغيل GitHub.
+- **سبب غياب `M1 backup.json` عن المنتقي لم يُحسم**؛ التعديل يجعل الفشل التالي
+  (إن حدث) يشرح نفسه.
+
 ## M1-UX-FOUNDATION — 2026-10-24 (غير منشور)
 
 ### أضيف
