@@ -105,10 +105,8 @@ import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.source.SChapter
 import app.yomi.source.SPage
-import app.yomi.source.mihon.RemoteImageHeaders
 import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
-import coil.request.ImageRequest
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -289,9 +287,9 @@ fun ReaderScreen(
         val last = (position + PREFETCH_AHEAD).coerceAtMost(pageList.lastIndex)
         for (index in (position + 1)..last) {
             pageList.getOrNull(index)?.let { page ->
-                context.imageLoader.enqueue(
-                    ImageRequest.Builder(context).data(page.url).build(),
-                )
+                // Same headers and cache key as PageImage: a bare URL misses the
+                // visible request, so the page would be fetched and decoded twice.
+                context.imageLoader.enqueue(readerImageRequest(context, page.url))
             }
         }
     }
@@ -656,16 +654,9 @@ private fun PageImage(
     val context = LocalContext.current
     var retry by remember(page?.url) { mutableIntStateOf(0) }
     val request = remember(page?.url, retry) {
-        ImageRequest.Builder(context)
-            .data(page?.url)
-            .apply {
-                // Extension pages may demand their source's User-Agent/Referer.
-                RemoteImageHeaders.forUrl(page?.url).forEach { (name, value) ->
-                    addHeader(name, value)
-                }
-            }
-            .memoryCacheKey(page?.url?.let { "$it#retry=$retry" })
-            .build()
+        // Shared with the prefetcher, so extension headers and the retry key
+        // cannot drift apart.
+        readerImageRequest(context, page?.url.orEmpty(), retry)
     }
 
     val pageDescription = if (page != null) {
