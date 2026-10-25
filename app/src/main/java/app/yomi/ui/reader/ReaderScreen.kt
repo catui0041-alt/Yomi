@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewStream
@@ -71,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -141,6 +143,10 @@ fun ReaderScreen(
     var chapters by remember { mutableStateOf<List<ChapterEntity>>(emptyList()) }
     var pages by remember { mutableStateOf<List<SPage>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var retryLoad by remember(chapterUrl) { mutableIntStateOf(0) }
+    // Only a failed page request is worth repeating. A removed title, chapter
+    // or source would fail the same way on every attempt.
+    var canRetryLoad by remember(chapterUrl) { mutableStateOf(false) }
 
     var chrome by remember { mutableStateOf(true) }
     var sheet by remember { mutableStateOf<ReaderSheet?>(null) }
@@ -173,8 +179,9 @@ fun ReaderScreen(
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    LaunchedEffect(mangaId, chapterUrl) {
+    LaunchedEffect(mangaId, chapterUrl, retryLoad) {
         error = null
+        canRetryLoad = false
         pages = null
         chapter = null
 
@@ -212,6 +219,7 @@ fun ReaderScreen(
                 )
             }
         }.getOrElse {
+            canRetryLoad = true
             error = context.getString(
                 R.string.reader_open_failed,
                 it.message ?: context.getString(R.string.error_unknown),
@@ -360,8 +368,21 @@ fun ReaderScreen(
             error != null -> ReaderMessage(
                 title = stringResource(R.string.reader_cannot_open),
                 body = error.orEmpty(),
-                actionLabel = stringResource(R.string.reader_back_to_chapters),
-                onAction = onBack,
+                actionLabel = stringResource(
+                    if (canRetryLoad) R.string.action_retry else R.string.reader_back_to_chapters,
+                ),
+                onAction = { if (canRetryLoad) retryLoad++ else onBack() },
+                actionIcon = if (canRetryLoad) {
+                    Icons.Rounded.Refresh
+                } else {
+                    Icons.AutoMirrored.Rounded.ArrowBack
+                },
+                secondaryLabel = if (canRetryLoad) {
+                    stringResource(R.string.reader_back_to_chapters)
+                } else {
+                    null
+                },
+                onSecondary = if (canRetryLoad) onBack else null,
             )
 
             pages == null -> ReaderLoading(title = chapter?.name ?: manga?.title.orEmpty())
@@ -741,6 +762,9 @@ private fun ReaderMessage(
     body: String,
     actionLabel: String,
     onAction: () -> Unit,
+    actionIcon: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
@@ -759,7 +783,19 @@ private fun ReaderMessage(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(YSpace.lg))
-            ReaderButton(label = actionLabel, onClick = onAction)
+            ReaderButton(label = actionLabel, onClick = onAction, leadingIcon = actionIcon)
+            if (secondaryLabel != null && onSecondary != null) {
+                Spacer(Modifier.height(YSpace.xs))
+                Text(
+                    text = secondaryLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(YRadius.pill))
+                        .clickable(role = Role.Button, onClick = onSecondary)
+                        .padding(horizontal = YSpace.md, vertical = YSpace.sm),
+                )
+            }
         }
     }
 }
@@ -769,6 +805,7 @@ private fun ReaderButton(
     label: String,
     onClick: () -> Unit,
     trailingIcon: Boolean = false,
+    leadingIcon: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack,
 ) {
     Row(
         modifier = Modifier
@@ -790,7 +827,7 @@ private fun ReaderButton(
             )
         } else {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = leadingIcon,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(16.dp),
