@@ -18,6 +18,7 @@ trap collect_evidence EXIT
 adb shell svc wifi disable
 adb shell svc data disable
 sh gradlew :app:connectedReleaseAndroidTest --console=plain \
+    -PyomiUiTest=true \
     -Pandroid.testInstrumentationRunnerArguments.ciDevice=true \
     -Pandroid.testInstrumentationRunnerArguments.locale="$locale"
 python3 tools/ci_test_report.py app/build/outputs/androidTest-results/connected

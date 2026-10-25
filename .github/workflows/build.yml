@@ -116,12 +116,15 @@ jobs:
           } >> "$GITHUB_ENV"
 
       # Compile before starting the emulator so R8 does not compete for its RAM.
+      # This job tests the signed release *configuration* without R8, because the
+      # instrumentation APK resolves library classes by name. The separate
+      # release job builds and verifies the minified APK users install.
       - name: Build release and instrumentation APKs
         env:
           YOMI_KEYSTORE_PASSWORD: ${{ secrets.YOMI_KEYSTORE_PASSWORD }}
           YOMI_KEY_PASSWORD: ${{ secrets.YOMI_KEY_PASSWORD }}
         run: |
-          sh gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --console=plain
+          sh gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --console=plain -PyomiUiTest=true
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           for apk in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk; do

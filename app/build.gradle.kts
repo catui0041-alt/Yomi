@@ -12,6 +12,14 @@ android {
     namespace = "app.yomi"
     compileSdk = 37
 
+    // The release variant is what users install and it stays R8-shrunk. The UI
+    // job builds this same signed variant with -PyomiUiTest=true for one reason:
+    // the unshrunk instrumentation APK resolves Room, Compose and app classes by
+    // their Kotlin names, which R8 legitimately removes from the distributed
+    // artifact. Testing an unminified release configuration is deterministic;
+    // keeping dozens of library internals in the shipped APK is not.
+    val uiTestBuild = providers.gradleProperty("yomiUiTest").orNull == "true"
+
     defaultConfig {
         applicationId = "app.yomi"
         minSdk = 29
@@ -55,8 +63,8 @@ android {
         }
         release {
             signingConfig = releaseSigning
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = !uiTestBuild
+            isShrinkResources = !uiTestBuild
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
