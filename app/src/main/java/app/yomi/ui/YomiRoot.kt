@@ -34,6 +34,7 @@ import app.yomi.ui.library.LibraryScreen
 import app.yomi.ui.manga.MangaScreen
 import app.yomi.ui.more.MoreScreen
 import app.yomi.ui.reader.ReaderScreen
+import app.yomi.ui.search.GlobalSearchScreen
 import app.yomi.ui.source.SourceScreen
 
 /**
@@ -54,6 +55,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var mangaId by rememberSaveable { mutableStateOf<Long?>(null) }
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
     var splash by rememberSaveable { mutableStateOf(true) }
 
     // Reader controls and the splash are always dark, even in a light app theme.
@@ -80,11 +82,12 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         mangaId = null
     }
 
-    BackHandler(enabled = mangaId != null || sourceId != null) {
+    BackHandler(enabled = mangaId != null || sourceId != null || searching) {
         when {
             chapterUrl != null -> chapterUrl = null
             mangaId != null -> mangaId = null
-            else -> sourceId = null
+            sourceId != null -> sourceId = null
+            else -> searching = false
         }
     }
 
@@ -117,6 +120,11 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                     onBack = { sourceId = null },
                 )
 
+                searching -> GlobalSearchScreen(
+                    onOpen = openManga,
+                    onBack = { searching = false },
+                )
+
                 else -> {
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (tab) {
@@ -136,8 +144,12 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                                     tab = 0
                                     resume(id, url)
                                 },
-                                onOpenSource = { sourceId = it },
+                                onOpenSource = {
+                                    searching = false
+                                    sourceId = it
+                                },
                                 onOpenExtensions = { tab = 3 },
+                                onOpenSearch = { searching = true },
                             )
 
                             2 -> HistoryScreen(onOpen = openManga, onResume = resume)

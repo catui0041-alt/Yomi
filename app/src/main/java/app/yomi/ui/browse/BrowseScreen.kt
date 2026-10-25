@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +85,7 @@ fun BrowseScreen(
     onOpenGuide: (Long, String) -> Unit,
     onOpenSource: (String) -> Unit,
     onOpenExtensions: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
@@ -148,6 +150,11 @@ fun BrowseScreen(
                     )
                 },
                 actions = {
+                    YIconButton(
+                        icon = Icons.Rounded.Search,
+                        label = stringResource(R.string.global_search_open),
+                        onClick = onOpenSearch,
+                    )
                     YIconButton(
                         icon = Icons.Rounded.Refresh,
                         label = stringResource(R.string.browse_reload_shelf),

@@ -314,6 +314,59 @@
     <string name="more_version">الإصدار %1$s (%2$d)</string>
     <string name="more_license">Yomi برنامج مغلق المصدر. مكتباته تبقى تحت رخصها الخاصة؛ راجع NOTICE.md في مستودع المصدر.</string>
 
+    <!-- البحث الشامل (0.8.0) -->
+    <string name="global_search_title">ابحث في كل المصادر</string>
+    <string name="global_search_open">ابحث في كل المصادر</string>
+    <string name="global_search_hint">اسم العمل</string>
+    <string name="global_search_clear">مسح البحث</string>
+    <string name="global_search_intro_title">بحث واحد، كل المصادر</string>
+    <string name="global_search_intro_body">اكتب اسم عمل للبحث في كل المصادر المثبّتة دفعة واحدة. تعذّر مصدر لا يخفي نتائج البقية.</string>
+    <string name="global_search_empty_title">لا نتائج</string>
+    <string name="global_search_empty_body">لم يُعد «%1$s» أي عنوان من المصادر التي أجابت.</string>
+    <string name="global_search_failed_title">تعذّر إجراء البحث</string>
+    <string name="global_search_failed_body">لم يُجب أي مصدر. تحقّق من الاتصال وأعد المحاولة.</string>
+
+    <plurals name="global_search_subtitle">
+        <item quantity="zero">لا مصادر مثبّتة</item>
+        <item quantity="one">مصدر واحد مثبّت</item>
+        <item quantity="two">مصدران مثبّتان</item>
+        <item quantity="few">%d مصادر مثبّتة</item>
+        <item quantity="many">%d مصدرًا مثبّتًا</item>
+        <item quantity="other">%d مصدر مثبّت</item>
+    </plurals>
+    <plurals name="global_search_searching">
+        <item quantity="zero">جارٍ البحث…</item>
+        <item quantity="one">جارٍ البحث في مصدر واحد…</item>
+        <item quantity="two">جارٍ البحث في مصدرين…</item>
+        <item quantity="few">جارٍ البحث في %d مصادر…</item>
+        <item quantity="many">جارٍ البحث في %d مصدرًا…</item>
+        <item quantity="other">جارٍ البحث في %d مصدر…</item>
+    </plurals>
+    <plurals name="global_search_results">
+        <item quantity="zero">لا نتائج</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%d نتائج</item>
+        <item quantity="many">%d نتيجة</item>
+        <item quantity="other">%d نتيجة</item>
+    </plurals>
+    <plurals name="global_search_sources">
+        <item quantity="zero">من لا مصدر</item>
+        <item quantity="one">من مصدر واحد</item>
+        <item quantity="two">من مصدرين</item>
+        <item quantity="few">من %d مصادر</item>
+        <item quantity="many">من %d مصدرًا</item>
+        <item quantity="other">من %d مصدر</item>
+    </plurals>
+    <plurals name="global_search_failures">
+        <item quantity="zero">لم يتعذّر أي مصدر</item>
+        <item quantity="one">تعذّر البحث في مصدر واحد</item>
+        <item quantity="two">تعذّر البحث في مصدرين</item>
+        <item quantity="few">تعذّر البحث في %d مصادر</item>
+        <item quantity="many">تعذّر البحث في %d مصدرًا</item>
+        <item quantity="other">تعذّر البحث في %d مصدر</item>
+    </plurals>
+
     <!-- تشغيل الإضافات (0.7.0) -->
     <string name="source_missing">المصدر غير مثبّت</string>
     <string name="source_missing_body">هذا المصدر تابع لإضافة معطّلة أو محذوفة. فعّلها من الإعدادات؛ عناوين المكتبة وفصولها وتقدّمها لا تتغيّر.</string>

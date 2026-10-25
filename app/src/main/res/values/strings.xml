@@ -286,6 +286,39 @@
     <string name="more_version">Version %1$s (%2$d)</string>
     <string name="more_license">Yomi is proprietary software. Its libraries remain under their own licenses; see NOTICE.md in the source repository.</string>
 
+    <!-- Global search (0.8.0) -->
+    <string name="global_search_title">Search all sources</string>
+    <string name="global_search_open">Search all sources</string>
+    <string name="global_search_hint">Title name</string>
+    <string name="global_search_clear">Clear the query</string>
+    <string name="global_search_intro_title">One search, every source</string>
+    <string name="global_search_intro_body">Type a title to search every installed source at once. A source that fails does not hide the rest.</string>
+    <string name="global_search_empty_title">Nothing found</string>
+    <string name="global_search_empty_body">“%1$s” returned no titles from the sources that answered.</string>
+    <string name="global_search_failed_title">The search could not run</string>
+    <string name="global_search_failed_body">No source answered. Check the connection and try again.</string>
+
+    <plurals name="global_search_subtitle">
+        <item quantity="one">%d installed source</item>
+        <item quantity="other">%d installed sources</item>
+    </plurals>
+    <plurals name="global_search_searching">
+        <item quantity="one">Searching %d source…</item>
+        <item quantity="other">Searching %d sources…</item>
+    </plurals>
+    <plurals name="global_search_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="global_search_sources">
+        <item quantity="one">from %d source</item>
+        <item quantity="other">from %d sources</item>
+    </plurals>
+    <plurals name="global_search_failures">
+        <item quantity="one">%d source could not be searched</item>
+        <item quantity="other">%d sources could not be searched</item>
+    </plurals>
+
     <!-- Extension runtime (0.7.0) -->
     <string name="source_missing">Source not installed</string>
     <string name="source_missing_body">This source belongs to an extension that is disabled or removed. Enable it in Settings; library titles, chapters and progress are unchanged.</string>
