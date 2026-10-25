@@ -72,6 +72,14 @@
   إيماءات على جهاز، وليس تخمينًا قد يعطّل تقليب الصفحات).
 - التنزيلات، المزامنة، الإشعارات، الفلاتر والتصنيفات، البحث الشامل عبر المصادر.
 
+> **التحقق (0.7.0)**: التشغيل
+> [`40163495284`](https://github.com/PanditJi-9/yomi/actions/runs/40163495284)
+> على `9b7f88a`: اختبارات الوحدة **84/84** (`EXIT=0`)، وبناء release موقّع
+> ومصغّر بـR8 نجح: **7,989,078 بايت**، SHA-256
+> `2fe4cdd77624b9aee8338c149efef4859b40bb5a12737a86a7829eb5cd80aa7a`.
+> وظيفتا Release UI **حمراوان** باختبارين قائمين (منتقي النظام)، فلا يُعلن أن
+> اختبارات الواجهة خضراء. لم يُجرَّب تثبيت إضافة من شاشة Yomi على جهاز.
+
 > **التحقق (M1)**: GitHub Actions، التشغيل
 > [`40092968604`](https://github.com/PanditJi-9/yomi/actions/runs/40092968604)
 > على `d3d83c9`: الوظيفتان ناجحتان (`EXIT=0`). تقرير `testReleaseUnitTest`:
@@ -111,7 +119,8 @@
 
 | الوظيفة | ما تفعله | الأثر |
 |---|---|---|
-| Unit tests (release) | `:app:testReleaseUnitTest` | `unit-test-report` |
+| Unit tests (release) | `:app:testReleaseUnitTest` + تقرير XML | `unit-test-report` |
+| Release UI (en/ar) | اختبارات release على محاكي API 35 بالعربية والإنجليزية | `release-ui-*` + لقطات |
 | Signed release APK (R8) | بناء الإصدار ثم `apksigner verify` | `yomi-release-apk` |
 
 نسخة debug لا تُبنى ولا تُرفع. APK الإصدار موقّع بمفتاح المشروع المحفوظ في
