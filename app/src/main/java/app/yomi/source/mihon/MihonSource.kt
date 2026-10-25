@@ -6,6 +6,7 @@ import app.yomi.source.SPage
 import app.yomi.source.Source
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.online.HttpSource
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The only bridge between a loaded extension and Yomi.
@@ -27,10 +28,13 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
 
     init {
         // Covers on the same host as the catalogue need the source's headers
-        // too, including when they are redrawn from a library row after restart.
-        val headers = extensionHeaders()
-        if (headers.isNotEmpty()) {
-            (extension as? HttpSource)?.baseUrl?.let { RemoteImageHeaders.rememberHost(it, headers) }
+        // and, when the source has already signed in, its session cookies.
+        val http = extension as? HttpSource
+        if (http != null) {
+            val headers = extensionHeaders(http.baseUrl)
+            if (headers.isNotEmpty()) {
+                RemoteImageHeaders.rememberHost(http.baseUrl, headers)
+            }
         }
     }
 
@@ -79,24 +83,42 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
         }
         val http = extension as? HttpSource
         return extension.getPageList(remote).map { page ->
+            // TachiyomiX 1.6 does not require getPageList() to resolve the final
+            // image URL. Some sources leave imageUrl empty and expect the host
+            // to call getImageUrl(), which may itself perform a request.
+            val imageUrl = page.imageUrl?.takeIf { it.isNotBlank() }
+                ?: http?.let { source ->
+                    runCatching { source.getImageUrl(page) }.getOrNull()
+                }?.takeIf { it.isNotBlank() }
+                ?: page.url
+            if (page.imageUrl.isNullOrBlank()) page.imageUrl = imageUrl
+
             if (http != null) {
-                runCatching { http.imageRequestFor(page) }.getOrNull()?.let { request ->
-                    RemoteImageHeaders.remember(
-                        request.url.toString(),
-                        request.headers.toMap(),
-                    )
+                val request = runCatching { http.imageRequestFor(page) }.getOrNull()
+                val requestUrl = request?.url?.toString() ?: imageUrl
+                val headers = request?.headers?.toMap()?.toMutableMap()
+                    ?: extensionHeaders(requestUrl).toMutableMap()
+                if (headers.keys.none { it.equals("Cookie", true) }) {
+                    cookieHeader(http, requestUrl)?.let { headers["Cookie"] = it }
+                }
+                if (headers.isNotEmpty()) {
+                    // The reader asks by the page URL, while a source may sign
+                    // its image request with a different CDN URL. Remember both.
+                    RemoteImageHeaders.remember(imageUrl, headers)
+                    if (requestUrl != imageUrl) RemoteImageHeaders.remember(requestUrl, headers)
                 }
             }
+
             SPage(
                 index = page.index,
-                url = page.imageUrl ?: page.url,
+                url = imageUrl,
             )
         }
     }
 
     private fun eu.kanade.tachiyomi.source.model.SManga.toYomi(): SManga {
         val cover = thumbnail_url
-        val headers = extensionHeaders()
+        val headers = extensionHeaders(cover)
         if (cover != null && headers.isNotEmpty()) {
             RemoteImageHeaders.remember(cover, headers)
         }
@@ -120,9 +142,31 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
             initialized = true
         }
 
-    private fun extensionHeaders(): Map<String, String> {
+    private fun extensionHeaders(url: String? = null): Map<String, String> {
         val source = extension as? HttpSource ?: return emptyMap()
-        return runCatching { source.headers.toMap() }.getOrDefault(emptyMap())
+        val headers = runCatching { source.headers.toMap() }
+            .getOrDefault(emptyMap())
+            .toMutableMap()
+        if (url != null && headers.keys.none { it.equals("Cookie", true) }) {
+            cookieHeader(source, url)?.let { headers["Cookie"] = it }
+        }
+        return headers
+    }
+
+    /**
+     * Coil uses its own HTTP client. Replaying the source's Cookie header is
+     * what lets a signed-in extension serve a chapter image after the listing
+     * that created the session. Cookies stay process-local, like the jar they
+     * are read from; a restart re-authenticates through the source itself.
+     */
+    private fun cookieHeader(source: HttpSource, url: String): String? {
+        val parsed = url.toHttpUrlOrNull() ?: return null
+        return runCatching {
+            source.client.cookieJar.loadForRequest(parsed)
+                .takeIf { it.isNotEmpty() }
+                // Cookie.toString() is not a wire format; build name=value only.
+                ?.joinToString("; ") { "${it.name}=${it.value}" }
+        }.getOrNull()
     }
 
     private fun okhttp3.Headers.toMap(): Map<String, String> =

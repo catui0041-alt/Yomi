@@ -1,6 +1,6 @@
 package app.yomi.source.mihon
 
-import android.net.Uri
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -24,18 +24,23 @@ object RemoteImageHeaders {
 
     fun rememberHost(url: String?, headers: Map<String, String>) {
         if (url.isNullOrBlank() || headers.isEmpty()) return
-        val host = runCatching { Uri.parse(url).host }.getOrNull() ?: return
+        val host = hostOf(url) ?: return
         perHost[host] = headers
     }
 
     fun forUrl(url: String?): Map<String, String> {
         if (url.isNullOrBlank()) return emptyMap()
-        val host = runCatching { Uri.parse(url).host }.getOrNull()
         return buildMap {
-            if (host != null) putAll(perHost[host].orEmpty())
+            hostOf(url)?.let { putAll(perHost[it].orEmpty()) }
             putAll(perUrl[url].orEmpty())
         }
     }
+
+    /**
+     * java.net.URI instead of android.net.Uri so the exact merge and header
+     * replay rules stay testable on the JVM, without a device or Robolectric.
+     */
+    private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
     /** Only for tests; the registry is process-local and rebuilds itself. */
     fun clear() {

@@ -9,15 +9,27 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga as RemoteManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import eu.kanade.tachiyomi.source.online.HttpSource
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 class MihonSourceTest {
 
     private val remote = FakeSource()
     private val source = MihonSource(remote)
+
+    @Before
+    fun clearImageHeaderCache() {
+        RemoteImageHeaders.clear()
+    }
 
     @Test
     fun idKeepsTheExtensionNumericIdentity() {
@@ -77,6 +89,23 @@ class MihonSourceTest {
         assertEquals("https://site/one/2", pages[1].url)
     }
 
+    @Test
+    fun pagesResolveMissingImageUrlAndCarrySessionCookies() = runBlocking {
+        val session = CookieSource()
+        val pages = MihonSource(session).pages(
+            app.yomi.source.SChapter(
+                url = "https://site/ch/1",
+                name = "Chapter 1",
+                number = 1f,
+            ),
+        )
+
+        assertEquals("https://cdn.example/one.jpg", pages.single().url)
+        val headers = RemoteImageHeaders.forUrl("https://cdn.example/one.jpg")
+        assertEquals("session=abc", headers["Cookie"])
+        assertEquals("https://site/ch/1", headers["Referer"])
+    }
+
     @Test(expected = IOException::class)
     fun sourceFailureIsNotSwallowed(): Unit = runBlocking {
         val broken = MihonSource(FakeSource(fail = true))
@@ -108,6 +137,45 @@ class MihonSourceTest {
         }
 
         assertEquals("all", MihonSource(plain).language)
+    }
+
+    /**
+     * A source that leaves imageUrl empty, resolves it in getImageUrl, and
+     * signs the final request with a session cookie. This is the exact shape
+     * that used to make Coil fetch an unprotected image URL.
+     */
+    private class CookieSource : HttpSource() {
+        override val baseUrl: String = "https://site"
+        override val name: String = "Cookie source"
+        override val lang: String = "en"
+
+        override val client: OkHttpClient = OkHttpClient.Builder()
+            .cookieJar(
+                object : CookieJar {
+                    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) = Unit
+
+                    override fun loadForRequest(url: HttpUrl): List<Cookie> = listOf(
+                        Cookie.Builder()
+                            .domain("cdn.example")
+                            .name("session")
+                            .value("abc")
+                            .path("/")
+                            .build(),
+                    )
+                },
+            )
+            .build()
+
+        override suspend fun getPageList(chapter: SChapter): List<Page> = listOf(
+            Page(index = 0, url = "https://site/ch/1"),
+        )
+
+        override suspend fun getImageUrl(page: Page): String = "https://cdn.example/one.jpg"
+
+        override fun imageRequest(page: Page): Request = Request.Builder()
+            .url(requireNotNull(page.imageUrl))
+            .header("Referer", "https://site/ch/1")
+            .build()
     }
 
     private class FakeSource(private val fail: Boolean = false) : CatalogueSource {
