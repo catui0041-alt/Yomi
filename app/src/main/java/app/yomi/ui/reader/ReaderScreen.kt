@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -81,6 +82,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -768,14 +770,20 @@ private fun PageImage(
             contentHeight = contentSize.height,
         )
     }
-    val transformState = rememberTransformableState { centroid, zoomChange, panChange, _ ->
+    // Compose 1.9's transformable state does not expose the gesture centroid,
+    // so read it in the Initial pass without consuming anything. If no
+    // multi-touch centroid is available, zoom around the frame centre.
+    val centroid = remember(page?.url) { floatArrayOf(Float.NaN, Float.NaN) }
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val focalX = centroid[0].takeIf { it.isFinite() } ?: (frame.viewportWidth / 2f)
+        val focalY = centroid[1].takeIf { it.isFinite() } ?: (frame.viewportHeight / 2f)
         zoom = applyReaderZoom(
             state = zoom,
             zoomChange = zoomChange,
             panX = panChange.x,
             panY = panChange.y,
-            centroidX = if (centroid.isSpecified) centroid.x else viewport.width / 2f,
-            centroidY = if (centroid.isSpecified) centroid.y else viewport.height / 2f,
+            centroidX = focalX,
+            centroidY = focalY,
             frame = frame,
         )
     }
@@ -806,6 +814,23 @@ private fun PageImage(
                 scaleY = zoom.scale
                 translationX = zoom.offsetX
                 translationY = zoom.offsetY
+            }
+            .pointerInput(page?.url) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.none { it.pressed }) {
+                            centroid[0] = Float.NaN
+                            centroid[1] = Float.NaN
+                        } else {
+                            val point = event.calculateCentroid(useCurrent = true)
+                            if (point.isSpecified) {
+                                centroid[0] = point.x
+                                centroid[1] = point.y
+                            }
+                        }
+                    }
+                }
             }
             .transformable(
                 state = transformState,
