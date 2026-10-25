@@ -128,8 +128,8 @@ workflow `Mihon compatibility` → الوظيفة `Runtime gates (3 extensions, 
 الملف للقراءة فقط، ولا يسجل مصدرًا قبل نجاح `DexClassLoader`.
 
 ما أُثبت آليًا في التشغيل
-[`40182531732`](https://github.com/PanditJi-9/yomi/actions/runs/40182531732)
-على `6e4fbd2`:
+[`40183117741`](https://github.com/PanditJi-9/yomi/actions/runs/40183117741)
+على `f4d49f1`:
 
 - اختبارات الوحدة **96/96** بلا إخفاق أو تخطٍّ (`EXIT=0`)، منها 9 لتحويل
   المحوّل و4 لترميز سجل الإضافة و5 لترقيم صفحات المصادر و3 لتثبيت هوية الصف.
