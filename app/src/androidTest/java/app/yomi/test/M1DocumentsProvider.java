@@ -1,5 +1,6 @@
 package app.yomi.test;
 
+import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.graphics.Bitmap;
@@ -52,7 +53,11 @@ public class M1DocumentsProvider extends DocumentsProvider {
 
     @Override
     public boolean onCreate() {
-        File folder = new File(requireContext().getFilesDir(), "m1-documents");
+        Context context = getContext();
+        if (context == null) {
+            return false;
+        }
+        File folder = new File(context.getFilesDir(), "m1-documents");
         if (!folder.exists() && !folder.mkdirs()) {
             return false;
         }
@@ -258,14 +263,6 @@ public class M1DocumentsProvider extends DocumentsProvider {
             cursor.addRow(row);
         }
         return cursor;
-    }
-
-    private android.content.Context requireContext() {
-        android.content.Context context = getContext();
-        if (context == null) {
-            throw new IllegalStateException("DocumentsProvider has no context");
-        }
-        return context;
     }
 
     private static void copy(InputStream input, OutputStream output) throws IOException {
