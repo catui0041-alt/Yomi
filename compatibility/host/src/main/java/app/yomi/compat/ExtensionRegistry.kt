@@ -45,7 +45,12 @@ class ExtensionRegistry(private val context: Context) {
         require(sourceApk.isFile) { "Missing extension APK: ${sourceApk.absolutePath}" }
         val destination = installedApk(metadata.key)
         destination.parentFile?.mkdirs()
+        // Android 14+ refuses to load dex from a file the app can still write
+        // ("Writable dex file ... is not allowed"), so replace any old copy and
+        // make the new one read-only before the class loader ever sees it.
+        if (destination.exists()) destination.delete()
         sourceApk.copyTo(destination, overwrite = true)
+        check(destination.setReadOnly()) { "Could not mark ${destination.name} read-only" }
 
         val actualHash = sha256(destination)
         require(actualHash.equals(metadata.sha256, ignoreCase = true)) {
