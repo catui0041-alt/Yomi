@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -20,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.UnknownHostException
 
 /**
  * M2 feasibility gate: run the three pinned Keiyoushi APKs through the real
@@ -124,7 +126,10 @@ class M2RuntimeTest {
         }
 
         val listing = gate("$key.popular") {
-            val page = withTimeout(90_000) { source.getPopularManga(1) }
+            // The emulator's DNS resolver can lag the boot by a few seconds. That
+            // is a harness problem, not a source failure, so give it three tries
+            // before the gate is recorded as failed.
+            val page = withTimeout(120_000) { withNetworkRetry { source.getPopularManga(1) } }
             assertTrue("popular listing was empty", page.mangas.isNotEmpty())
             page
         }
@@ -197,6 +202,20 @@ class M2RuntimeTest {
         val loaded = registry.install(fixture.metadata(), apk)
         assertTrue("extension loaded no sources", loaded.sources.isNotEmpty())
         return loaded
+    }
+
+    private suspend fun <T> withNetworkRetry(block: suspend () -> T): T {
+        var last: UnknownHostException? = null
+        repeat(DNS_ATTEMPTS) { attempt ->
+            try {
+                return block()
+            } catch (e: UnknownHostException) {
+                last = e
+                Log.w(TAG, "DNS attempt ${attempt + 1} failed: ${e.message}")
+                if (attempt < DNS_ATTEMPTS - 1) delay(5_000)
+            }
+        }
+        throw last ?: IllegalStateException("DNS retry exited without a result")
     }
 
     private suspend fun <T> gate(name: String, block: suspend () -> T): T? =
@@ -280,6 +299,7 @@ class M2RuntimeTest {
     private companion object {
         const val TAG = "M2Runtime"
         const val EVIDENCE_TAG = "M2EVIDENCE"
+        const val DNS_ATTEMPTS = 3
         const val TITLE = "M2 library record"
         const val PROGRESS = 7
     }

@@ -27,6 +27,18 @@ adb shell settings put global animator_duration_scale 0
 adb install -r -t "$APP_APK"
 adb install -r -t "$TEST_APK"
 
+# The emulator reports boot_completed before its DNS resolver is usable; the
+# first run of this gate failed every network call with UnknownHostException.
+echo "Waiting for the emulator's DNS resolver"
+for attempt in $(seq 1 60); do
+  if adb shell 'ping -c 1 -W 2 dns.google' >/dev/null 2>&1; then
+    echo "network ready after $attempt attempt(s)"
+    break
+  fi
+  sleep 3
+done
+adb shell 'ping -c 1 -W 2 dns.google' >/dev/null || echo "WARNING: DNS still unresolved"
+
 adb logcat -c
 
 set +e
