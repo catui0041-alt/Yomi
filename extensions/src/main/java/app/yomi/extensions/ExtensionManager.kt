@@ -40,7 +40,8 @@ class ExtensionManager(private val context: Context) {
     private val loaded = mutableMapOf<String, LoadedExtension>()
     private val attempted = mutableSetOf<String>()
 
-    private var records: MutableList<ExtensionRecord> = ExtensionRecords.decode(readRecords())
+    private var records: MutableList<ExtensionRecord> =
+        ExtensionRecords.decode(readRecords()).toMutableList()
 
     init {
         directory.mkdirs()
