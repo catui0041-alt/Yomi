@@ -64,7 +64,7 @@ class M2RuntimeTest {
     fun lifecycleKeepsLibraryRecords() = runBlocking {
         val fixture = fixtures().first { it.key == "comicfury" }
         val extension = gate("${fixture.key}.lifecycle.install") { install(fixture) }
-        val source = extension!!.sources.single()
+        val source = extension!!.sources.first()
 
         registry.recordLibrary(fixture.key, TITLE, PROGRESS)
 
@@ -78,7 +78,8 @@ class M2RuntimeTest {
             val enabled = registry.enable(fixture.key)
                 ?: error("enable() returned null")
             assertTrue(registry.isEnabled(fixture.key))
-            assertEquals(source.id, enabled.sources.single().id)
+            assertEquals(extension.sources.size, enabled.sources.size)
+            assertEquals(source.id, enabled.sources.first().id)
         }
 
         // A real process restart reruns Application.onCreate. A fresh registry
@@ -88,7 +89,8 @@ class M2RuntimeTest {
             val cold = ExtensionRegistry(context)
             val failures = cold.reloadAll()
             assertTrue("reload failures: ${failures.keys}", failures.isEmpty())
-            assertEquals(source.id, cold.sources(fixture.key).single().id)
+            assertEquals(extension.sources.size, cold.sources(fixture.key).size)
+            assertEquals(source.id, cold.sources(fixture.key).first().id)
             assertEquals(TITLE to PROGRESS, cold.libraryRecord(fixture.key))
         }
 
@@ -108,12 +110,17 @@ class M2RuntimeTest {
         val extension = gate("$key.installAndLoad") { install(fixture) }
         val source = extension!!.sources.first()
 
+        // Several samples expose more than one source (Comic Fury ships 14), so
+        // the index id must appear among them rather than be the first one. A
+        // mismatch here means Yomi would store a different source key than the
+        // Keiyoushi catalogue, which would break an import from Mihon.
         gate("$key.sourceId") {
-            assertEquals(
-                "source id must match the Keiyoushi index entry",
-                fixture.sourceId,
-                source.id.toString(),
+            val loaded = extension.sources.map { "${it.name}=${it.id}" }
+            assertTrue(
+                "index id ${fixture.sourceId} not in $loaded",
+                extension.sources.any { it.id.toString() == fixture.sourceId },
             )
+            "sources=${loaded.size} index=${fixture.sourceId} ids=$loaded"
         }
 
         val listing = gate("$key.popular") {
