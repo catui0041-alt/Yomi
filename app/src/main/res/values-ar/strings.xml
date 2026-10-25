@@ -326,6 +326,9 @@
     <string name="source_empty_body">لم يُعد «%1$s» أي عنوان.</string>
     <string name="source_opening">يُضاف إلى المكتبة…</string>
     <string name="source_tap_to_open">انقر للإضافة والقراءة</string>
+    <string name="source_load_more">حمّل المزيد</string>
+    <string name="source_loading_more">جارٍ تحميل المزيد…</string>
+    <string name="source_load_more_failed">تعذّر تحميل الصفحة التالية: %1$s</string>
 
     <string name="more_extensions">الإضافات</string>
     <string name="more_extensions_supporting">مصادر مثبّتة من ملفات APK</string>

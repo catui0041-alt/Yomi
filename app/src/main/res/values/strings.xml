@@ -298,6 +298,9 @@
     <string name="source_empty_body">“%1$s” returned no titles.</string>
     <string name="source_opening">Adding to library…</string>
     <string name="source_tap_to_open">Tap to add and read</string>
+    <string name="source_load_more">Load more</string>
+    <string name="source_loading_more">Loading more…</string>
+    <string name="source_load_more_failed">Could not load the next page: %1$s</string>
 
     <string name="more_extensions">Extensions</string>
     <string name="more_extensions_supporting">Sources installed from APK files</string>

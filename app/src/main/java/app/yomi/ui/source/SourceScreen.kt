@@ -56,6 +56,8 @@ import app.yomi.design.YIconButton
 import app.yomi.design.YSpace
 import app.yomi.design.YTopBar
 import app.yomi.source.SManga
+import app.yomi.source.SourceFeed
+import app.yomi.source.listing
 import app.yomi.source.mangaId
 import app.yomi.ui.common.sourceLabel
 import coil.compose.AsyncImage
@@ -68,10 +70,10 @@ import kotlinx.coroutines.withContext
 /**
  * One installed source, browsed directly.
  *
- * Popular titles are loaded once; a text search replaces them and keeps the
- * query across rotation. Tapping a title imports it into the library through
- * the same importer the local shelf uses, so the reader, progress and backup
- * paths never special-case a remote source.
+ * Popular titles arrive one catalogue page at a time; a text search starts a
+ * fresh feed and keeps the query across rotation. Tapping a title imports it
+ * into the library through the same importer the local shelf uses, so the
+ * reader, progress and backup paths never special-case a remote source.
  */
 @Composable
 fun SourceScreen(
@@ -85,32 +87,54 @@ fun SourceScreen(
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
 
-    var titles by remember { mutableStateOf<List<SManga>?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var feed by remember(sourceId) { mutableStateOf<SourceFeed?>(null) }
+    var failure by remember(sourceId) { mutableStateOf<String?>(null) }
+    var pageFailure by remember(sourceId) { mutableStateOf<String?>(null) }
     var query by rememberSaveable(sourceId) { mutableStateOf("") }
     var activeQuery by rememberSaveable(sourceId) { mutableStateOf("") }
-    var opening by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var opening by remember(sourceId) { mutableStateOf<String?>(null) }
+    var busy by remember(sourceId) { mutableStateOf(false) }
+    var loadingMore by remember(sourceId) { mutableStateOf(false) }
 
-    suspend fun load(search: String) {
+    suspend fun load(search: String, page: Int = 1, append: Boolean = false) {
         val target = source ?: return
-        busy = true
-        failure = null
-        runCatching {
-            withContext(Dispatchers.IO) {
-                if (search.isBlank()) target.popular() else target.search(search.trim())
-            }
-        }.onSuccess {
-            titles = it
-            activeQuery = search.trim()
-        }.onFailure {
-            failure = context.getString(
-                R.string.source_load_failed,
-                it.message ?: context.getString(R.string.error_unknown),
-            )
-            titles = emptyList()
+        val trimmed = search.trim()
+        if (append) {
+            loadingMore = true
+            pageFailure = null
+        } else {
+            busy = true
+            failure = null
+            // Remember the attempt, not only the success: a retry must repeat
+            // the query that failed rather than the previous successful one.
+            activeQuery = trimmed
         }
-        busy = false
+        runCatching {
+            withContext(Dispatchers.IO) { target.listing(trimmed, page) }
+        }.onSuccess { result ->
+            feed = if (append) {
+                (feed ?: SourceFeed()).append(result, requestedPage = page)
+            } else {
+                SourceFeed().append(result, requestedPage = page)
+            }
+        }.onFailure {
+            val message = it.message ?: context.getString(R.string.error_unknown)
+            if (append) {
+                pageFailure = context.getString(R.string.source_load_more_failed, message)
+            } else {
+                failure = context.getString(R.string.source_load_failed, message)
+                feed = null
+            }
+        }
+        if (append) loadingMore = false else busy = false
+    }
+
+    fun loadMore() {
+        val current = feed ?: return
+        if (busy || loadingMore || !current.hasNextPage) return
+        scope.launch {
+            load(activeQuery, page = current.nextPage, append = true)
+        }
     }
 
     LaunchedEffect(sourceId) { load("") }
@@ -235,15 +259,6 @@ fun SourceScreen(
         }
 
         when {
-            titles == null -> item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(YSpace.xxl),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
             failure != null -> item {
                 YEmptyState(
                     title = stringResource(R.string.source_unavailable),
@@ -254,7 +269,16 @@ fun SourceScreen(
                 )
             }
 
-            titles.orEmpty().isEmpty() -> item {
+            feed == null -> item {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(YSpace.xxl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            feed?.mangas.orEmpty().isEmpty() -> item {
                 YEmptyState(
                     title = stringResource(R.string.source_empty),
                     body = stringResource(R.string.source_empty_body, source.name),
@@ -264,7 +288,7 @@ fun SourceScreen(
                 )
             }
 
-            else -> items(titles.orEmpty(), key = { it.url }) { manga ->
+            else -> items(feed?.mangas.orEmpty(), key = { it.url }) { manga ->
                 SourceRow(
                     manga = manga,
                     inLibrary = owned.contains(mangaId(source.id, manga.url)),
@@ -274,17 +298,91 @@ fun SourceScreen(
             }
         }
 
-        if (titles.orEmpty().isNotEmpty()) {
+        val loaded = feed
+        if (loaded != null && loaded.mangas.isNotEmpty()) {
             item {
+                SourceFooter(
+                    count = loaded.mangas.size,
+                    hasNextPage = loaded.hasNextPage,
+                    loading = loadingMore,
+                    failure = pageFailure,
+                    onLoadMore = { loadMore() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The end of the feed: how many titles are loaded, and either the next page's
+ * control or a retry that does not throw the already-loaded pages away.
+ */
+@Composable
+private fun SourceFooter(
+    count: Int,
+    hasNextPage: Boolean,
+    loading: Boolean,
+    failure: String?,
+    onLoadMore: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = YSpace.gutter, vertical = YSpace.lg),
+    ) {
+        Text(
+            text = pluralStringResource(R.plurals.title_count, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        when {
+            failure != null -> {
+                Spacer(Modifier.height(YSpace.xs))
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.title_count,
-                        titles.orEmpty().size,
-                        titles.orEmpty().size,
-                    ),
+                    text = failure,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = YSpace.gutter, vertical = YSpace.lg),
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Spacer(Modifier.height(YSpace.xs))
+                Text(
+                    text = stringResource(R.string.action_retry),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(YSpace.sm))
+                        .clickable(enabled = !loading, onClick = onLoadMore)
+                        .padding(horizontal = YSpace.sm, vertical = YSpace.xs),
+                )
+            }
+
+            hasNextPage && loading -> {
+                Spacer(Modifier.height(YSpace.sm))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(YSpace.sm))
+                    Text(
+                        text = stringResource(R.string.source_loading_more),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            hasNextPage -> {
+                Spacer(Modifier.height(YSpace.xs))
+                Text(
+                    text = stringResource(R.string.source_load_more),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(YSpace.sm))
+                        .clickable(onClick = onLoadMore)
+                        .padding(horizontal = YSpace.sm, vertical = YSpace.xs),
                 )
             }
         }

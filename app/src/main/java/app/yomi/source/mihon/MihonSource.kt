@@ -1,9 +1,10 @@
 package app.yomi.source.mihon
 
+import app.yomi.source.PagedSource
 import app.yomi.source.SChapter
 import app.yomi.source.SManga
+import app.yomi.source.SMangaPage
 import app.yomi.source.SPage
-import app.yomi.source.Source
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -17,7 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * map the same source without guessing by name. No extension object escapes
  * above this line and nothing here is stored in Room except plain strings.
  */
-class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : Source {
+class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : PagedSource {
 
     override val id: String = "$PREFIX${extension.id}"
 
@@ -38,13 +39,12 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
         }
     }
 
-    override suspend fun popular(page: Int): List<SManga> =
-        extension.getPopularManga(page).mangas.map { it.toYomi() }
+    override suspend fun popularPage(page: Int): SMangaPage =
+        extension.getPopularManga(page).toYomiPage()
 
-    override suspend fun search(query: String, page: Int): List<SManga> =
+    override suspend fun searchPage(query: String, page: Int): SMangaPage =
         extension.getSearchManga(page, query, eu.kanade.tachiyomi.source.model.FilterList())
-            .mangas
-            .map { it.toYomi() }
+            .toYomiPage()
 
     override suspend fun details(manga: SManga): SManga {
         val remote = manga.toRemote()
@@ -115,6 +115,17 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
             )
         }
     }
+
+    /**
+     * Keeps the extension's own end-of-catalogue flag. Dropping it forced the
+     * browse screen to guess, and a guess either hides real pages or asks for
+     * pages that do not exist.
+     */
+    private fun eu.kanade.tachiyomi.source.model.MangasPage.toYomiPage(): SMangaPage =
+        SMangaPage(
+            mangas = mangas.map { it.toYomi() },
+            hasNextPage = hasNextPage,
+        )
 
     private fun eu.kanade.tachiyomi.source.model.SManga.toYomi(): SManga {
         val cover = thumbnail_url

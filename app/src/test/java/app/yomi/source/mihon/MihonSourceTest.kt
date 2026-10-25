@@ -18,6 +18,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -49,6 +50,17 @@ class MihonSourceTest {
         assertEquals("https://site/one", titles.single().url)
         assertEquals("https://site/one.jpg", titles.single().coverUrl)
         assertEquals("Someone", titles.single().author)
+    }
+
+    @Test
+    fun listingKeepsTheExtensionNextPageFlag() = runBlocking {
+        val paged = FakeSource(hasNext = true)
+
+        val page = MihonSource(paged).popularPage(page = 3)
+
+        assertEquals(3, paged.lastPopularPage)
+        assertEquals("One", page.mangas.single().title)
+        assertTrue(page.hasNextPage)
     }
 
     @Test
@@ -178,7 +190,10 @@ class MihonSourceTest {
             .build()
     }
 
-    private class FakeSource(private val fail: Boolean = false) : CatalogueSource {
+    private class FakeSource(
+        private val fail: Boolean = false,
+        private val hasNext: Boolean = false,
+    ) : CatalogueSource {
         override val id: Long = 42
         override val name: String = "Fake source"
         override val lang: String = "en"
@@ -186,9 +201,12 @@ class MihonSourceTest {
 
         var lastQuery: String? = null
             private set
+        var lastPopularPage: Int? = null
+            private set
 
         override suspend fun getPopularManga(page: Int): MangasPage {
             if (fail) throw IOException("network down")
+            lastPopularPage = page
             return MangasPage(
                 listOf(
                     RemoteManga.create().apply {
@@ -198,7 +216,7 @@ class MihonSourceTest {
                         author = "Someone"
                     },
                 ),
-                hasNextPage = false,
+                hasNextPage = hasNext,
             )
         }
 
