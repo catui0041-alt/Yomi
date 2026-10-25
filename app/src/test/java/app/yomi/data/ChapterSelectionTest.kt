@@ -54,6 +54,26 @@ class ChapterSelectionTest {
         assertNull(resumeChapter(emptyList()))
     }
 
+    @Test
+    fun `chapter search is trimmed, case-insensitive and stays ordered`() {
+        val chapters = listOf(
+            chapter(number = 1f, page = 0, read = false, readAt = 0).copy(name = "Chapter 1"),
+            chapter(number = 2f, page = 0, read = false, readAt = 0).copy(name = "Side story"),
+            chapter(number = 3f, page = 0, read = false, readAt = 0).copy(name = "chapter 12"),
+        )
+
+        assertEquals(chapters, filterChapters(chapters, "   "))
+        assertEquals(
+            listOf("Chapter 1", "chapter 12"),
+            filterChapters(chapters, "CHAPTER").map { it.name },
+        )
+        assertEquals(
+            listOf("Side story"),
+            filterChapters(chapters, " story ").map { it.name },
+        )
+        assertEquals(emptyList<String>(), filterChapters(chapters, "42").map { it.name })
+    }
+
     private fun chapter(
         number: Float,
         page: Int,

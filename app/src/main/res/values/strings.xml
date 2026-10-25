@@ -157,6 +157,10 @@
     <string name="manga_favorite_add">Add to favorites</string>
     <string name="manga_favorite_remove">Remove from favorites</string>
     <string name="manga_chapter_actions">Chapter actions</string>
+    <string name="manga_search_chapters">Search chapters</string>
+    <string name="manga_search_close">Close chapter search</string>
+    <string name="manga_search_hint">Search chapter name</string>
+    <string name="manga_no_chapter_matches">No chapter matches “%1$s”.</string>
     <string name="manga_mark_read">Mark as read</string>
     <string name="manga_mark_unread">Mark as unread</string>
     <string name="manga_mark_all_read">Mark all as read</string>

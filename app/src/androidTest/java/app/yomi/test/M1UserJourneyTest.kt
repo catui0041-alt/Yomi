@@ -219,6 +219,7 @@ class M1UserJourneyTest {
             )
         }
         launch()
+        waitFor("library-filter-unread")
 
         compose.onNodeWithTag("library-filter-unread").performClick()
         compose.onNodeWithText("Filtered Alpha").assertIsDisplayed()

@@ -176,6 +176,10 @@
     <string name="manga_favorite_add">أضف إلى المفضلة</string>
     <string name="manga_favorite_remove">أزل من المفضلة</string>
     <string name="manga_chapter_actions">إجراءات الفصل</string>
+    <string name="manga_search_chapters">ابحث في الفصول</string>
+    <string name="manga_search_close">أغلق بحث الفصول</string>
+    <string name="manga_search_hint">ابحث باسم الفصل</string>
+    <string name="manga_no_chapter_matches">لا فصل يطابق «%1$s».</string>
     <string name="manga_mark_read">علّم كمقروء</string>
     <string name="manga_mark_unread">علّم كغير مقروء</string>
     <string name="manga_mark_all_read">علّم الكل كمقروء</string>

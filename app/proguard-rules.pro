@@ -42,3 +42,12 @@
 # Compose's test rule looks this dispatcher policy up by name while waiting for
 # idle. The app never references it, so R8 drops it from the release build.
 -keep class androidx.compose.ui.platform.InfiniteAnimationPolicy { *; }
+-keep class androidx.compose.runtime.MonotonicFrameClock { *; }
+-keep class androidx.compose.runtime.MonotonicFrameClock$DefaultImpls { *; }
+
+# The database and migration objects are addressed by the instrumentation suite
+# through their Kotlin names (MigrationsKt, entities, settings). R8 inlines the
+# app's own calls and strips the file class, so keep this small boundary rather
+# than every screen in the application.
+-keep class app.yomi.Graph { *; }
+-keep class app.yomi.data.** { *; }

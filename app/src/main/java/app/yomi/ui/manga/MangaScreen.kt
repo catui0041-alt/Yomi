@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -26,10 +27,12 @@ import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,7 @@ import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
+import app.yomi.data.filterChapters
 import app.yomi.data.resumeChapter
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
@@ -86,6 +91,11 @@ fun MangaScreen(
     val scope = rememberCoroutineScope()
     var inLibrary by remember { mutableStateOf(false) }
     var favorite by remember { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var chapterQuery by rememberSaveable { mutableStateOf("") }
+    val visibleChapters = remember(chapters, chapterQuery) {
+        filterChapters(chapters, chapterQuery)
+    }
 
     LaunchedEffect(mangaId) {
         manga = Graph.library.manga(mangaId)
@@ -251,6 +261,16 @@ fun MangaScreen(
                         modifier = Modifier.weight(1f),
                     )
                     YIconButton(
+                        icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                        label = stringResource(
+                            if (searchOpen) R.string.manga_search_close else R.string.manga_search_chapters,
+                        ),
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) chapterQuery = ""
+                        },
+                    )
+                    YIconButton(
                         icon = Icons.Rounded.DoneAll,
                         label = stringResource(R.string.manga_mark_all_read),
                         enabled = chapters.any { !it.read },
@@ -268,6 +288,23 @@ fun MangaScreen(
                 }
             }
 
+            if (searchOpen) {
+                item {
+                    OutlinedTextField(
+                        value = chapterQuery,
+                        onValueChange = { chapterQuery = it },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.manga_search_hint)) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = YSpace.gutter, vertical = YSpace.sm)
+                            .testTag("manga-chapter-search"),
+                    )
+                }
+            }
+
             if (chapters.isEmpty()) {
                 item {
                     Text(
@@ -277,9 +314,18 @@ fun MangaScreen(
                         modifier = Modifier.padding(horizontal = YSpace.gutter),
                     )
                 }
+            } else if (visibleChapters.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.manga_no_chapter_matches, chapterQuery.trim()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = YSpace.gutter),
+                    )
+                }
             }
 
-            items(chapters, key = { it.url }) { chapter ->
+            items(visibleChapters, key = { it.url }) { chapter ->
                 ChapterRow(
                     chapter = chapter,
                     current = chapter.url == resume?.url && !chapter.read,
