@@ -1,0 +1,24 @@
+name: Android build environment
+description: JDK 17, the Android SDK packages Yomi compiles against, and Gradle with its cache.
+
+# One place for the toolchain that the unit-test, UI and release jobs all need.
+# Bump a build-tools or platform version here and every job follows.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    # The runner already ships an SDK; setup-android@v3 tries to install the
+    # retired "tools" package and fails, so call sdkmanager directly.
+    - name: Install SDK packages
+      shell: bash
+      run: |
+        SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+        yes | "$SDKMANAGER" --licenses > /dev/null || true
+        "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" > /dev/null
+
+    - uses: gradle/actions/setup-gradle@v4

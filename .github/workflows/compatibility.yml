@@ -7,6 +7,7 @@ on:
     paths:
       - "compatibility/**"
       - "tools/ci_extension_inventory.py"
+      - "tools/ci_m2_runtime.sh"
       - ".github/workflows/compatibility.yml"
   workflow_dispatch:
 
@@ -39,3 +40,76 @@ jobs:
           path: build/compatibility/inventory
           if-no-files-found: error
           retention-days: 30
+
+  runtime:
+    name: Runtime gates (3 extensions, API 35)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reserve disk space for the emulator
+        # Same reason as the app's UI job: API 35 userdata plus Gradle caches.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h "$HOME"
+
+      - uses: ./.github/actions/android-env
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.YOMI_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.YOMI_KEY_ALIAS }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/yomi-release.jks"
+          {
+            echo "YOMI_KEYSTORE_PATH=$RUNNER_TEMP/yomi-release.jks"
+            echo "YOMI_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
+      # The APK hash, signature and manifest are verified before the bytes are
+      # staged as test assets; the on-device registry re-checks SHA-256.
+      - name: Verify and stage the pinned APKs
+        run: python3 tools/ci_extension_inventory.py --stage
+
+      - name: Build the compatibility host
+        env:
+          YOMI_KEYSTORE_PASSWORD: ${{ secrets.YOMI_KEYSTORE_PASSWORD }}
+          YOMI_KEY_PASSWORD: ${{ secrets.YOMI_KEY_PASSWORD }}
+        run: |
+          sh gradlew :compatibility:host:assembleRelease \
+            :compatibility:host:assembleReleaseAndroidTest --console=plain
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
+            compatibility/host/build/outputs/apk/release/host-release.apk
+          echo "EXIT=0"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Extension runtime gates
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 2048M
+          disable-animations: true
+          script: bash tools/ci_m2_runtime.sh
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2-runtime-evidence
+          path: build/compatibility/runtime
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/yomi-release.jks"

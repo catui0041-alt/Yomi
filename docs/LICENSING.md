@@ -20,6 +20,10 @@
 | Error Prone annotations 2.36.0 (اختبارات فقط) | Apache-2.0 | تعريفات annotations التي يحتاجها R8 لحزمة AndroidX Test |
 | AndroidX Tracing 1.2.0 (يبقى في APK الإصدار لبدء اختبارات الواجهة) | Apache-2.0 | فئة `androidx.tracing.Trace` التي يستدعيها AndroidJUnitRunner عند بدء العملية |
 | Keiyoushi: Comic Fury 1.6.0، Pepper&Carrot 1.6.0، Webtoons 1.6.2 | Apache-2.0 | APKs اختبار خارجية مثبتة بالبصمة؛ تُنزّل على GitHub فقط ولا تُوزّع مع Yomi |
+| OkHttp / okhttp-brotli / okhttp-zstd 5.4.0 | Apache-2.0 | في `:compatibility:host` وحده، وهو APK عيّنة لا يُوزّع |
+| jsoup 1.22.2 | MIT | في `:compatibility:host` وحده |
+| Injekt `com.github.mihonapp:injekt:91edab2317` + `injekt-core:1.16.1` | MIT | في `:compatibility:host` وحده؛ يوفر بيئة حقن الإضافات |
+| AndroidX Preference 1.2.1 + AppCompat 1.7.0 | Apache-2.0 | في `:compatibility:host` وحده |
 | ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |
 
@@ -43,6 +47,17 @@
 ملف BOM نفسه يربط UI Test بالإصدار 1.9.4. رخصة إجراء المحاكي في
 [مستودعه](https://github.com/ReactiveCircus/android-emulator-runner/blob/a421e43855164a8197daf9d8d40fe71c6996bb0d/LICENSE).
 الاستخدام اعتماد أدوات اختبار دون نسخ شيفرتها؛ تظل إشعاراتها ورخصها محفوظة.
+
+رخصة اعتماديات مضيف التوافق M2 (أُضيفت 2026-10-25) موثقة من POM الرسمي:
+[`okhttp 5.4.0`](https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/5.4.0/okhttp-5.4.0.pom) و
+[`okhttp-brotli 5.4.0`](https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp-brotli/5.4.0/okhttp-brotli-5.4.0.pom)
+→ Apache-2.0، و[`jsoup 1.22.2`](https://repo1.maven.org/maven2/org/jsoup/jsoup/1.22.2/jsoup-1.22.2.pom)
+→ MIT، و[`injekt-core 1.16.1`](https://repo1.maven.org/maven2/uy/kohesive/injekt/injekt-core/1.16.1/injekt-core-1.16.1.pom)
+و[`mihonapp/injekt:91edab2317`](https://jitpack.io/com/github/mihonapp/injekt/91edab2317/injekt-91edab2317.pom)
+→ MIT. AndroidX Preference/AppCompat تتبعان
+[رخصة AndroidX](https://developer.android.com/jetpack/androidx/licenses) (Apache-2.0).
+كلها محصورة في `:compatibility:host`، وهو حزمة عيّنة للاختبار لا تدخل APK Yomi ولا
+تُوزّع؛ ولذلك لا تتغير رخصة التطبيق نفسه.
 
 رخصة Error Prone annotations 2.36.0 مؤكدة من
 [POM الرسمي](https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.36.0/error_prone_annotations-2.36.0.pom)

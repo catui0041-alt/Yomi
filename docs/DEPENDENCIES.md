@@ -58,6 +58,19 @@
 | AndroidX Tracing | 1.2.0 | Apache-2.0 | `androidx.tracing.Trace` مطلوب عند إقلاع AndroidJUnitRunner؛ يُحفظ في APK الإصدار بقاعدة keep، والإصدار يطابق `releaseRuntimeClasspath` |
 | Keiyoushi Comic Fury / Pepper&Carrot / Webtoons | 1.6.0 / 1.6.0 / 1.6.2 | Apache-2.0 | APKs جرد M2 على GitHub؛ المصدر والبصمة في `compatibility/fixtures.json` |
 
+### 4.1 مضيف التوافق M2 (`:compatibility:host`)
+
+حزمة APK عيّنة تُثبَّت على محاكي CI فقط لاختبار تحميل إضافات حقيقية. ليست
+جزءًا من Yomi ولا تُوزّع ولا تدخل `app`. التثبيت مقصود عند نسخ إضافات
+Keiyoushi المبنية مسبقًا (`libs.versions.toml`).
+
+| المكوّن | الإصدار | الرخصة | لماذا |
+|---|---|---|---|
+| OkHttp + okhttp-brotli + okhttp-zstd | 5.4.0 | Apache-2.0 | الإضافات تُبنى على OkHttp 5 وتستدعي `CompressionInterceptor` |
+| jsoup | 1.22.2 | MIT | إضافات HTML تحلل الصفحات بهذه المكتبة |
+| Injekt (`mihonapp` patch) + injekt-core | `91edab2317` / 1.16.1 | MIT | بيئة الحقن التي تطلبها الإضافات (`NetworkHelper`، `Json`) |
+| AndroidX Preference + AppCompat | 1.2.1 / 1.7.0 | Apache-2.0 | `ConfigurableSource.setupPreferenceScreen` وشاشات تفضيلات الإضافة |
+
 إجراء المحاكي في CI: `ReactiveCircus/android-emulator-runner` مثبت على
 `a421e43855164a8197daf9d8d40fe71c6996bb0d` (Apache-2.0).
 مراجعة POM والرخص بتاريخ 2026-10-24 موثقة في `LICENSING.md`؛ هذه الأدوات

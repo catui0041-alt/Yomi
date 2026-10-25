@@ -7,6 +7,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import urllib.parse
 import urllib.request
 import zipfile
@@ -37,6 +38,12 @@ def download(fixture, folder):
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("Run this inventory on GitHub Actions only")
+    # --stage also places the verified APKs where the instrumentation APK packs
+    # them as assets. Only verified bytes ever reach that folder.
+    stage = "--stage" in sys.argv[1:]
+    staged = pathlib.Path("compatibility/apks")
+    if stage:
+        staged.mkdir(parents=True, exist_ok=True)
     lock = json.loads(pathlib.Path("compatibility/fixtures.json").read_text())
     output = pathlib.Path("build/compatibility/inventory")
     output.mkdir(parents=True, exist_ok=True)
@@ -49,6 +56,8 @@ def main():
     reports = []
     for fixture in lock["extensions"]:
         apk = download(fixture, downloads)
+        if stage:
+            shutil.copyfile(apk, staged / f"{fixture['key']}.apk")
         signature = command(str(apksigner), "verify", "--verbose", "--print-certs", str(apk))
         (output / f"{fixture['key']}-signature.txt").write_text(signature)
         # Build Tools 37 prints "V2 Signer:"; earlier tools printed "Signer #1".
