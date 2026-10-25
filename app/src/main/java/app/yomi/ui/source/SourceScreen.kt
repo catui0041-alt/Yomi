@@ -137,7 +137,10 @@ fun SourceScreen(
         }
     }
 
-    LaunchedEffect(sourceId) { load("") }
+    // activeQuery survives rotation; reloading popular here would silently throw
+    // away a search the user is looking at. The effect is keyed by source only,
+    // so changing the query later still goes through the search action.
+    LaunchedEffect(sourceId) { load(activeQuery) }
 
     fun open(manga: SManga) {
         if (opening != null) return
