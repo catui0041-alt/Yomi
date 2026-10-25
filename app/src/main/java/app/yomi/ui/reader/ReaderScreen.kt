@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,20 +63,27 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -85,6 +94,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
@@ -151,6 +161,10 @@ fun ReaderScreen(
     var chrome by remember { mutableStateOf(true) }
     var sheet by remember { mutableStateOf<ReaderSheet?>(null) }
     var showHint by remember(chapterUrl) { mutableStateOf(false) }
+    // Only the current paged page can be zoomed. The value is the page (or
+    // spread) index, so a neighbouring page resetting itself cannot clear the
+    // zoom that belongs to the visible page.
+    var zoomedPage by remember(chapterUrl) { mutableStateOf<Int?>(null) }
     val pagerScope = rememberCoroutineScope()
 
     // A reader is the one screen that should own the whole panel. The bars come
@@ -184,6 +198,7 @@ fun ReaderScreen(
         canRetryLoad = false
         pages = null
         chapter = null
+        zoomedPage = null
 
         val title = Graph.library.manga(mangaId)
         if (title == null) {
@@ -244,6 +259,12 @@ fun ReaderScreen(
         if (paired) spreadList.size.coerceAtLeast(1) else pageList.size.coerceAtLeast(1)
     })
     val listState = rememberLazyListState()
+
+    // A jump, a direction switch or a rotation must not leave the pager locked
+    // behind a zoomed page that is no longer on screen.
+    LaunchedEffect(settings.horizontal, paired, pagerState.currentPage) {
+        zoomedPage = null
+    }
 
     // What the progress bar and the database call "the current page".
     val position = when {
@@ -335,8 +356,21 @@ fun ReaderScreen(
         val contentModifier = Modifier
             .fillMaxSize()
             .testTag("reader-pages")
-            .pointerInput(settings.horizontal, settings.rightToLeft, paired, pagerState.pageCount) {
+            .pointerInput(
+                settings.horizontal,
+                settings.rightToLeft,
+                paired,
+                pagerState.pageCount,
+                zoomedPage,
+            ) {
                 detectTapGestures { offset ->
+                    // A tap on a zoomed page belongs to the page: it only
+                    // reveals the chrome, so an edge tap cannot throw away the
+                    // zoom the reader just set up.
+                    if (zoomedPage != null) {
+                        chrome = !chrome
+                        return@detectTapGestures
+                    }
                     when (
                         readerTapAction(
                             x = offset.x,
@@ -401,17 +435,38 @@ fun ReaderScreen(
                     state = pagerState,
                     modifier = contentModifier,
                     reverseLayout = settings.rightToLeft,
+                    // While a page is zoomed, a drag pans the page instead of
+                    // turning it. Clearing the zoom restores page swipes.
+                    userScrollEnabled = zoomedPage == null,
                 ) { index ->
+                    val current = pagerState.currentPage == index
                     if (paired) {
                         SpreadPage(
                             spread = spreadList.getOrNull(index),
                             pages = pageList,
                             rightToLeft = settings.rightToLeft,
+                            current = current,
+                            onZoomChanged = { zoomed ->
+                                zoomedPage = if (zoomed) {
+                                    index
+                                } else {
+                                    zoomedPage?.takeIf { it != index }
+                                }
+                            },
                         )
                     } else {
                         PageImage(
                             page = pageList.getOrNull(index),
                             modifier = Modifier.fillMaxSize(),
+                            zoomable = true,
+                            isCurrent = current,
+                            onZoomChanged = { zoomed ->
+                                zoomedPage = if (zoomed) {
+                                    index
+                                } else {
+                                    zoomedPage?.takeIf { it != index }
+                                }
+                            },
                         )
                     }
                 }
@@ -561,10 +616,10 @@ fun ReaderScreen(
         ) {
             Text(
                 text = stringResource(
-                    if (settings.horizontal) {
-                        R.string.reader_hint_horizontal
-                    } else {
-                        R.string.reader_hint_vertical
+                    when {
+                        settings.horizontal && !paired -> R.string.reader_hint_horizontal_zoom
+                        settings.horizontal -> R.string.reader_hint_horizontal
+                        else -> R.string.reader_hint_vertical
                     },
                 ),
                 style = MaterialTheme.typography.labelSmall,
@@ -632,6 +687,8 @@ private fun SpreadPage(
     spread: Spread?,
     pages: List<SPage>,
     rightToLeft: Boolean,
+    current: Boolean,
+    onZoomChanged: (Boolean) -> Unit,
 ) {
     if (spread == null) {
         Box(Modifier.fillMaxSize())
@@ -639,10 +696,18 @@ private fun SpreadPage(
     }
     if (spread.size == 1) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            PageImage(page = pages.getOrNull(spread.first), modifier = Modifier.fillMaxSize())
+            PageImage(
+                page = pages.getOrNull(spread.first),
+                modifier = Modifier.fillMaxSize(),
+                zoomable = true,
+                isCurrent = current,
+                onZoomChanged = onZoomChanged,
+            )
         }
         return
     }
+    // A two-page spread is one composed unit; zooming each half separately
+    // would tear the spread apart. It keeps the fitted layout.
     Row(modifier = Modifier.fillMaxSize()) {
         displayOrder(spread, rightToLeft).forEach { index ->
             PageImage(
@@ -658,6 +723,9 @@ private fun PageImage(
     page: SPage?,
     modifier: Modifier = Modifier,
     reservePortrait: Boolean = false,
+    zoomable: Boolean = false,
+    isCurrent: Boolean = true,
+    onZoomChanged: ((Boolean) -> Unit)? = null,
 ) {
     // A vertical page has no fixed height before its image arrives. Without a
     // placeholder the item measures to zero, so the spinner is invisible and the
@@ -685,11 +753,84 @@ private fun PageImage(
     } else {
         null
     }
+
+    // The image is fitted first and zoomed on top of that fit. Recording the
+    // decoded size lets the pan bounds stop at the page edge instead of
+    // wandering into the letterbox.
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    var contentSize by remember(page?.url) { mutableStateOf(Size.Zero) }
+    var zoom by remember(page?.url) { mutableStateOf(ReaderZoom()) }
+    val frame = remember(viewport, contentSize) {
+        ReaderZoomFrame(
+            viewportWidth = viewport.width.toFloat(),
+            viewportHeight = viewport.height.toFloat(),
+            contentWidth = contentSize.width,
+            contentHeight = contentSize.height,
+        )
+    }
+    val transformState = rememberTransformableState { centroid, zoomChange, panChange, _ ->
+        zoom = applyReaderZoom(
+            state = zoom,
+            zoomChange = zoomChange,
+            panX = panChange.x,
+            panY = panChange.y,
+            centroidX = if (centroid.isSpecified) centroid.x else viewport.width / 2f,
+            centroidY = if (centroid.isSpecified) centroid.y else viewport.height / 2f,
+            frame = frame,
+        )
+    }
+    // Recomposition is only needed when the page crosses the fit/zoomed
+    // boundary; the layer itself reads scale and offset during drawing.
+    val zoomed by remember(page?.url) { derivedStateOf { zoom.scale > READER_MIN_ZOOM } }
+    val currentOnZoomChanged by rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(zoomed) { currentOnZoomChanged?.invoke(zoomed) }
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) zoom = ReaderZoom()
+    }
+    LaunchedEffect(frame) { zoom = clampReaderZoom(zoom, frame) }
+    DisposableEffect(page?.url, zoomable) {
+        onDispose {
+            if (zoom.scale > READER_MIN_ZOOM) currentOnZoomChanged?.invoke(false)
+        }
+    }
+
+    // canPan is the part that keeps the pager usable: at fit scale a one-finger
+    // drag never passes touch slop here, so it reaches the pager; after a pinch
+    // the same drag pans the page instead of turning it.
+    val zoomModifier = if (zoomable) {
+        Modifier
+            .clipToBounds()
+            .onSizeChanged { viewport = it }
+            .graphicsLayer {
+                scaleX = zoom.scale
+                scaleY = zoom.scale
+                translationX = zoom.offsetX
+                translationY = zoom.offsetY
+            }
+            .transformable(
+                state = transformState,
+                canPan = { zoom.scale > READER_MIN_ZOOM },
+            )
+    } else {
+        Modifier
+    }
+
     SubcomposeAsyncImage(
         model = request,
         contentDescription = pageDescription,
         contentScale = ContentScale.Fit,
-        modifier = modifier,
+        modifier = modifier.then(zoomModifier),
+        // The outer clip keeps the zoomed page inside its frame; letting Coil
+        // clip first would cut the image at its unzoomed bounds.
+        clipToBounds = !zoomable,
+        onSuccess = { success ->
+            if (zoomable) {
+                val size = success.painter.intrinsicSize
+                if (size.isSpecified && size.width > 0f && size.height > 0f) {
+                    contentSize = size
+                }
+            }
+        },
         loading = {
             Box(modifier = stateModifier, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(

@@ -221,6 +221,7 @@
     <string name="reader_next_chapter">الفصل التالي</string>
     <string name="reader_page_counter">\u200E%1$d / %2$d\u200E</string>
     <string name="reader_hint_horizontal">انقر الجانبين لتقليب الصفحة · الوسط يخفي الأدوات</string>
+    <string name="reader_hint_horizontal_zoom">انقر الجانبين لتقليب الصفحة · اضغط بإصبعين للتكبير · الوسط يخفي الأدوات</string>
     <string name="reader_hint_vertical">انقر الوسط لإخفاء الأدوات</string>
     <string name="reader_page_unavailable">الصفحة غير متاحة</string>
     <string name="reader_page_moved">قد يكون الملف قد انتقل. أعد مسح الرفّ.</string>

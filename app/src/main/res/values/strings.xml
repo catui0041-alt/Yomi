@@ -197,6 +197,7 @@
     <string name="reader_next_chapter">Next chapter</string>
     <string name="reader_page_counter">\u200E%1$d / %2$d\u200E</string>
     <string name="reader_hint_horizontal">Tap the sides to turn · the middle hides the controls</string>
+    <string name="reader_hint_horizontal_zoom">Tap the sides to turn · pinch to zoom · the middle hides the controls</string>
     <string name="reader_hint_vertical">Tap the middle to hide the controls</string>
     <string name="reader_page_unavailable">Page unavailable</string>
     <string name="reader_page_moved">The file may have moved. Rescan the shelf.</string>
