@@ -77,9 +77,10 @@ class MihonSource(private val extension: eu.kanade.tachiyomi.source.Source) : So
             chapter_number = chapter.number
             date_upload = chapter.uploadedAt
         }
+        val http = extension as? HttpSource
         return extension.getPageList(remote).map { page ->
-            if (extension is HttpSource) {
-                runCatching { extension.imageRequestFor(page) }.getOrNull()?.let { request ->
+            if (http != null) {
+                runCatching { http.imageRequestFor(page) }.getOrNull()?.let { request ->
                     RemoteImageHeaders.remember(
                         request.url.toString(),
                         request.headers.toMap(),

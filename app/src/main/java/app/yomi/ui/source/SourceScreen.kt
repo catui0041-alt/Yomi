@@ -303,8 +303,6 @@ private fun SourceRow(
     val request = remember(manga.coverUrl) {
         ImageRequest.Builder(context)
             .data(manga.coverUrl)
-            .placeholder(placeholder)
-            .error(placeholder)
             .apply {
                 RemoteImageHeaders.forUrl(manga.coverUrl).forEach { (name, value) ->
                     addHeader(name, value)
@@ -322,6 +320,8 @@ private fun SourceRow(
         AsyncImage(
             model = request,
             contentDescription = null,
+            placeholder = placeholder,
+            error = placeholder,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(width = 56.dp, height = 76.dp)

@@ -397,10 +397,11 @@ fun MoreScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (record.error != null) {
+                        val failure = record.error
+                        if (failure != null) {
                             Spacer(Modifier.height(YSpace.xs))
                             Text(
-                                text = record.error,
+                                text = failure,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                                 maxLines = 3,
