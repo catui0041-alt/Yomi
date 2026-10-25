@@ -52,7 +52,10 @@ android {
 
     testBuildType = "release"
     testOptions.animationsDisabled = true
-    sourceSets.getByName("androidTest").assets.srcDir("$rootDir/compatibility")
+    // Only the staged fixture folder is an asset source. Pointing at the whole
+    // compatibility/ directory would make this module's own build outputs an
+    // input of mergeReleaseAndroidTestAssets, which Gradle rejects.
+    sourceSets.getByName("androidTest").assets.srcDir("$rootDir/compatibility/assets")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -15,4 +15,4 @@ keystore.properties
 .kotlin/
 
 # Staged M2 extension APKs: fetched and hash-verified by CI, never committed.
-compatibility/apks/
+compatibility/assets/
