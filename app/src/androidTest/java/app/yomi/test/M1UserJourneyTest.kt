@@ -4,7 +4,9 @@ import android.app.LocaleManager
 import android.content.ContentValues
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.LocaleList
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -35,13 +37,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import app.yomi.Graph
 import app.yomi.MainActivity
 import app.yomi.R
 import app.yomi.data.AppAppearance
 import app.yomi.data.AppearanceSettingsStore
+import app.yomi.data.BackupCodec
+import app.yomi.data.BackupStore
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
@@ -101,7 +107,13 @@ class M1UserJourneyTest {
         try {
             if (scenario != null) screenshot("${testName.methodName}-end")
         } finally {
-            scenario?.close()
+            try {
+                scenario?.close()
+            } finally {
+                // A failed test can leave the system picker on screen; the next
+                // test must not inherit it.
+                stopDocumentsUi()
+            }
         }
     }
 
@@ -118,7 +130,17 @@ class M1UserJourneyTest {
     }
 
     private fun waitFor(tag: String) {
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) {
+            // While a system picker is in front, MainActivity is stopped and Compose
+            // reports "No compose hierarchies found" by throwing instead of returning
+            // an empty list. That is the normal state for a moment after the picker
+            // closes, so it means "keep waiting"; the timeout still bounds it.
+            try {
+                compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            } catch (ignored: IllegalStateException) {
+                false
+            }
+        }
     }
 
     private fun tab(id: Int) = compose.onNode(
@@ -286,12 +308,13 @@ class M1UserJourneyTest {
     fun safFolderAndCbzReadWithIndependentDirectionsAndResume() {
         Graph.appearanceSettings.select(AppAppearance.Light)
         Graph.readerSettings.update { it.selectDirection(ReadingDirection.RightToLeft) }
+        resetDocumentsUi()
         launch()
         libraryAction(R.string.library_choose_my_folder)
         openTestDocumentsRoot()
-        device.wait(Until.findObject(By.text("M1 shelf")), 10_000).click()
-        device.wait(Until.findObject(By.text(Pattern.compile("(?i)use this folder"))), 10_000).click()
-        device.wait(Until.findObject(By.res("android:id/button1")), 10_000).click()
+        awaitObject(By.text("M1 shelf"), "Fixture folder in the picker").click()
+        awaitObject(By.text(Pattern.compile("(?i)use this folder")), "'Use this folder' button").click()
+        awaitObject(By.res("android:id/button1"), "Folder access confirmation").click()
         waitFor("library")
         compose.waitUntil(15_000) { runBlocking { Graph.library.snapshot().titles.isNotEmpty() } }
         assertNotNull(Graph.shelfLocation.tree.value)
@@ -330,21 +353,49 @@ class M1UserJourneyTest {
         screenshot("reader-cbz-ltr")
     }
 
+    /** The real system picker end to end. This is the only test that depends on DocumentsUI. */
     @Test
     fun restoreActionUsesSystemPickerAndKeepsChapterProgress() {
+        resetDocumentsUi()
         launch()
         libraryAction(R.string.library_restore_backup)
         openTestDocumentsRoot()
-        device.wait(Until.findObject(By.text("M1 backup.json")), 10_000).click()
+        awaitObject(By.text("M1 backup.json"), "Backup fixture in the picker").click()
         waitFor("library")
         compose.waitUntil(15_000) { runBlocking { Graph.library.snapshot().titles.isNotEmpty() } }
+        assertRestoredLibrary()
+        scenario!!.close()
+        launch()
+        assertRestoredProgressShown()
+    }
+
+    /**
+     * The same read, decode and restore path the Restore action runs once the picker
+     * returns a Uri, fed from a file so a slow or changed system picker cannot hide a
+     * real restore bug (and a restore bug cannot hide behind the picker).
+     */
+    @Test
+    fun restoreFromBackupFileKeepsChapterProgress() {
+        val backup = File(context.cacheDir, "m1-backup.json")
+        backup.writeText(M1DocumentsProvider.BACKUP_JSON)
+        runBlocking {
+            val text = BackupStore(context.contentResolver).read(Uri.fromFile(backup))
+            Graph.library.restore(BackupCodec.decode(text))
+        }
+        assertRestoredLibrary()
+        launch()
+        assertRestoredProgressShown()
+    }
+
+    private fun assertRestoredLibrary() {
         val restored = runBlocking { Graph.library.snapshot().titles.single() }
         assertEquals("M1 restored ١٢", restored.manga.title)
         assertTrue(restored.chapters.first().read)
         assertEquals(2, restored.chapters.first().lastPageRead)
         assertEquals(3, restored.chapters.first().totalPages)
-        scenario!!.close()
-        launch()
+    }
+
+    private fun assertRestoredProgressShown() {
         compose.onNodeWithTag("library").performScrollToNode(hasText(text(R.string.library_progress, 1, 2)))
         compose.onNodeWithText(text(R.string.library_progress, 1, 2)).assertIsDisplayed()
     }
@@ -355,19 +406,57 @@ class M1UserJourneyTest {
         waitFor("reader-pages")
     }
 
+    /**
+     * Brings the real picker to the fixture root whatever state DocumentsUI opened in
+     * (recent files, a previously visited folder, roots drawer open or closed). It
+     * re-reads the screen each round instead of assuming one fixed sequence.
+     */
     private fun openTestDocumentsRoot() {
-        val root = By.text("Yomi test files")
-        if (!device.wait(Until.hasObject(root), 1_000)) {
-            val drawer = device.wait(
-                Until.findObject(By.desc(Pattern.compile("(?i)show roots|show navigation drawer|open navigation drawer"))),
-                10_000,
-            )
-            assertNotNull("DocumentsUI navigation drawer", drawer)
-            drawer.click()
+        val picker = device.wait(Until.hasObject(By.pkg(Pattern.compile("(?i).*documentsui.*"))), 30_000)
+        check(picker) { "The system picker never came to the front. ${describeScreen()}" }
+        val deadline = SystemClock.uptimeMillis() + 60_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (isAtFixtureRoot()) return
+            device.findObject(By.desc(Pattern.compile(DRAWER_BUTTON)))?.click()
+            device.wait(Until.findObject(By.text(FIXTURE_ROOT)), 3_000)?.click()
+            device.wait(Until.hasObject(By.text("M1 shelf")), 5_000)
         }
-        val item = device.wait(Until.findObject(root), 10_000)
-        assertNotNull("Test DocumentsProvider must appear in the real picker", item)
-        item.click()
+        throw AssertionError("The test DocumentsProvider root never opened in the real picker. ${describeScreen()}")
+    }
+
+    /** "M1 shelf" is a child of the root; one level down it is only a title and "M1 title ١٢" shows. */
+    private fun isAtFixtureRoot() =
+        device.hasObject(By.text("M1 shelf")) && !device.hasObject(By.text("M1 title ١٢"))
+
+    private fun awaitObject(selector: BySelector, what: String, timeoutMs: Long = 30_000): UiObject2 =
+        device.wait(Until.findObject(selector), timeoutMs)
+            ?: throw AssertionError("$what was not found within ${timeoutMs}ms. ${describeScreen()}")
+
+    /** What UiAutomator can see right now, so a failure in the log says what the screen showed. */
+    private fun describeScreen(): String = runCatching {
+        val labels = device.findObjects(By.pkg(Pattern.compile(".+")))
+            .mapNotNull { node ->
+                val label = node.text ?: node.contentDescription
+                if (label.isNullOrBlank()) null else "${node.applicationPackage}: $label"
+            }
+            .distinct()
+            .take(40)
+        "Foreground=${device.currentPackageName}. Visible: $labels"
+    }.getOrElse { "The screen could not be described: $it" }
+
+    /**
+     * DocumentsUI remembers the last folder per calling app, so one test's picker
+     * session changes where the next one opens. Clearing it makes every test start
+     * from the same state. The package is "com.google.android.documentsui" on Google
+     * APIs images and "com.android.documentsui" on AOSP ones; a missing one is ignored.
+     * Only the two picker tests call this; every test stops the picker afterwards.
+     */
+    private fun resetDocumentsUi() {
+        documentsUiPackages.forEach { device.executeShellCommand("pm clear $it") }
+    }
+
+    private fun stopDocumentsUi() {
+        documentsUiPackages.forEach { device.executeShellCommand("am force-stop $it") }
     }
 
     private fun assertSurface(light: Boolean) {
@@ -409,5 +498,11 @@ class M1UserJourneyTest {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         bitmap.recycle()
+    }
+
+    private companion object {
+        val documentsUiPackages = listOf("com.google.android.documentsui", "com.android.documentsui")
+        const val FIXTURE_ROOT = "Yomi test files"
+        const val DRAWER_BUTTON = "(?i)show roots|show navigation drawer|open navigation drawer"
     }
 }

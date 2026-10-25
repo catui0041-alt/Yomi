@@ -49,6 +49,17 @@ public class M1DocumentsProvider extends DocumentsProvider {
         }
     }
 
+    /** The backup the fixture serves. The restore tests also feed it to the app without the picker. */
+    public static final String BACKUP_JSON =
+        "{\"app\":\"Yomi\",\"format\":1,\"createdAt\":1000,\"titles\":[\n"
+        + "  {\"sourceId\":\"local\",\"url\":\"m1-restored\",\"title\":\"M1 restored ١٢\",\n"
+        + "   \"inLibrary\":true,\"addedAt\":100,\"lastReadAt\":500,\"chapters\":[\n"
+        + "    {\"url\":\"m1-restored/2\",\"name\":\"الفصل ٢\",\"number\":2,\n"
+        + "     \"read\":true,\"lastPageRead\":2,\"totalPages\":3,\"lastReadAt\":500},\n"
+        + "    {\"url\":\"m1-restored/10\",\"name\":\"Chapter 10\",\"number\":10,\"read\":false}\n"
+        + "   ]}\n"
+        + "]}\n";
+
     private List<Entry> entries;
 
     @Override
@@ -94,16 +105,8 @@ public class M1DocumentsProvider extends DocumentsProvider {
         }
 
         File backup = new File(folder, "backup.json");
-        String json = "{\"app\":\"Yomi\",\"format\":1,\"createdAt\":1000,\"titles\":[\n"
-            + "  {\"sourceId\":\"local\",\"url\":\"m1-restored\",\"title\":\"M1 restored ١٢\",\n"
-            + "   \"inLibrary\":true,\"addedAt\":100,\"lastReadAt\":500,\"chapters\":[\n"
-            + "    {\"url\":\"m1-restored/2\",\"name\":\"الفصل ٢\",\"number\":2,\n"
-            + "     \"read\":true,\"lastPageRead\":2,\"totalPages\":3,\"lastReadAt\":500},\n"
-            + "    {\"url\":\"m1-restored/10\",\"name\":\"Chapter 10\",\"number\":10,\"read\":false}\n"
-            + "   ]}\n"
-            + "]}\n";
         try (FileWriter writer = new FileWriter(backup)) {
-            writer.write(json);
+            writer.write(BACKUP_JSON);
         } catch (IOException error) {
             return false;
         }

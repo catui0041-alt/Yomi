@@ -8,6 +8,10 @@ mkdir -p build/ui-evidence
 collect_evidence() {
     result=$?
     adb logcat -d > build/ui-evidence/logcat.txt
+    # The two things that usually explain a picker failure, without reading all of logcat.
+    adb logcat -d -b crash > build/ui-evidence/logcat-crash.txt 2>&1 || true
+    grep -i -E "documentsui|M1Documents|AndroidRuntime|FATAL|ANR in" build/ui-evidence/logcat.txt \
+        > build/ui-evidence/logcat-picker.txt || true
     adb pull /sdcard/Pictures/Yomi-UI build/ui-evidence/ > build/ui-evidence/screenshots.log 2>&1 || true
     printf 'EXIT=%s\n' "$result"
     exit "$result"
