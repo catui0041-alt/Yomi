@@ -73,6 +73,9 @@ workflow `Mihon compatibility` → الوظيفة `Runtime gates (3 extensions, 
 [`40156385750`](https://github.com/PanditJi-9/yomi/actions/runs/40156385750)
 على `141629e`: `OK (4 tests)`، و`EXIT=0`، والأثر `m2-runtime-evidence` يحمل
 `evidence.jsonl` وسجل `logcat`. الأجهزة: محاكي API 35 (x86_64)، وليس هاتف المالك.
+أُعيد تشغيل البوابة نفسها على `5ad687d` في
+[`40171235965`](https://github.com/PanditJi-9/yomi/actions/runs/40171235965)
+ونجحت وظيفتا الجرد والتشغيل، بلا تغيير في أكواد المضيف.
 
 المضيف `:compatibility:host` حزمة عيّنة منفصلة بهوية `app.yomi.compat`: تعيد
 تنفيذ سطح TachiyomiX 1.6 (`HttpSource`, `NetworkHelper`, `SManga`, `Filter`,
