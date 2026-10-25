@@ -200,16 +200,14 @@ fun GlobalSearchScreen(
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null)
                 },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
                         YIconButton(
                             icon = Icons.Rounded.Close,
                             label = stringResource(R.string.global_search_clear),
                             onClick = { query = "" },
                         )
                     }
-                } else {
-                    null
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit() }),
