@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +46,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.yomi.source.mihon.RemoteImageHeaders
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 
 /** The hairline that separates two layers. Used instead of a shadow, always. */
 @Composable
@@ -326,13 +329,24 @@ fun YCover(
     height: androidx.compose.ui.unit.Dp = YSize.coverHeight,
 ) {
     val placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant)
+    val context = LocalContext.current
+    val request = ImageRequest.Builder(context)
+        .data(url)
+        .apply {
+            // Extension covers can be protected by source headers, exactly like
+            // their chapter images.
+            RemoteImageHeaders.forUrl(url).forEach { (name, value) ->
+                addHeader(name, value)
+            }
+        }
+        .build()
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(YRadius.control))
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         AsyncImage(
-            model = url,
+            model = request,
             contentDescription = contentDescription,
             placeholder = placeholder,
             error = placeholder,

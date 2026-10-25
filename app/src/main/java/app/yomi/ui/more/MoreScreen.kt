@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +50,7 @@ import app.yomi.data.BackupCodec
 import app.yomi.data.AppAppearance
 import app.yomi.data.BackupStore
 import app.yomi.data.StorageTools
+import app.yomi.design.YBadge
 import app.yomi.design.YCard
 import app.yomi.design.YRadius
 import app.yomi.design.YSpace
@@ -85,6 +88,19 @@ fun MoreScreen(
     var guideBusy by remember { mutableStateOf(false) }
     var guideStatus by remember { mutableStateOf<String?>(null) }
 
+    var extensions by remember { mutableStateOf<List<app.yomi.extensions.ExtensionRecord>>(emptyList()) }
+    var installing by remember { mutableStateOf(false) }
+    var extensionStatus by remember { mutableStateOf<String?>(null) }
+    var removeTarget by remember {
+        mutableStateOf<app.yomi.extensions.ExtensionRecord?>(null)
+    }
+
+    fun refreshExtensions() {
+        extensions = Graph.extensions().installed()
+    }
+
+    LaunchedEffect(Unit) { refreshExtensions() }
+
     fun startGuide() {
         if (guideBusy) return
         guideBusy = true
@@ -119,6 +135,34 @@ fun MoreScreen(
                     context.getString(R.string.library_folder_failed),
                     Toast.LENGTH_LONG,
                 ).show()
+            }
+        }
+    }
+
+    val installExtension = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            installing = true
+            extensionStatus = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { Graph.extensions().install(uri) }
+                }
+                installing = false
+                refreshExtensions()
+                extensionStatus = result.fold(
+                    onSuccess = {
+                        context.getString(R.string.more_extension_installed, it.name)
+                    },
+                    onFailure = {
+                        context.getString(
+                            R.string.more_extension_install_failed,
+                            it.message ?: it::class.simpleName
+                                ?: context.getString(R.string.error_unknown),
+                        )
+                    },
+                )
             }
         }
     }
@@ -253,6 +297,138 @@ fun MoreScreen(
                                     },
                                 ),
                                 style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            YSectionHeader(
+                title = stringResource(R.string.more_extensions),
+                supporting = stringResource(R.string.more_extensions_supporting),
+            )
+            YCard {
+                Text(
+                    text = stringResource(R.string.more_extensions_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(YSpace.md))
+                MoreAction(
+                    label = stringResource(
+                        if (installing) {
+                            R.string.more_extension_installing
+                        } else {
+                            R.string.more_extension_install
+                        },
+                    ),
+                    enabled = !installing,
+                    onClick = {
+                        installExtension.launch(
+                            arrayOf(
+                                "application/vnd.android.package-archive",
+                                "application/octet-stream",
+                                "*/*",
+                            ),
+                        )
+                    },
+                )
+                if (extensionStatus != null) {
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = extensionStatus.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (extensions.isEmpty()) {
+                    Spacer(Modifier.height(YSpace.md))
+                    Text(
+                        text = stringResource(R.string.more_extension_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    extensions.forEach { record ->
+                        Spacer(Modifier.height(YSpace.lg))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = record.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.more_extension_meta,
+                                        record.versionName,
+                                        record.sourceCount,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            YBadge(
+                                text = stringResource(
+                                    when {
+                                        !record.enabled -> R.string.more_extension_disabled
+                                        record.trusted -> R.string.more_extension_trusted
+                                        else -> R.string.more_extension_untrusted
+                                    },
+                                ),
+                                accent = record.enabled && record.trusted,
+                            )
+                        }
+                        if (record.sourceNames.isNotEmpty()) {
+                            Spacer(Modifier.height(YSpace.xs))
+                            Text(
+                                text = record.sourceNames.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (record.error != null) {
+                            Spacer(Modifier.height(YSpace.xs))
+                            Text(
+                                text = record.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(YSpace.lg)) {
+                            ExtensionAction(
+                                label = stringResource(
+                                    if (record.enabled) {
+                                        R.string.more_extension_disable
+                                    } else {
+                                        R.string.more_extension_enable
+                                    },
+                                ),
+                                onClick = {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            Graph.extensions()
+                                                .setEnabled(record.packageName, !record.enabled)
+                                        }
+                                        refreshExtensions()
+                                    }
+                                },
+                            )
+                            ExtensionAction(
+                                label = stringResource(R.string.more_extension_remove),
+                                onClick = { removeTarget = record },
                             )
                         }
                     }
@@ -524,6 +700,59 @@ fun MoreScreen(
             }
         }
     }
+
+    val target = removeTarget
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text(stringResource(R.string.more_extension_remove_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.more_extension_remove_body,
+                        target.name,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removeTarget = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                Graph.extensions().remove(target.packageName)
+                            }
+                            refreshExtensions()
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.more_extension_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeTarget = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ExtensionAction(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .defaultMinSize(minHeight = YSize.touchTarget)
+            .clip(RoundedCornerShape(YRadius.control))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = YSpace.sm),
+    )
 }
 
 @Composable

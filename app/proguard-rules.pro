@@ -22,3 +22,18 @@
 # Coil decodes through interfaces it looks up by name.
 -keep class coil.** { *; }
 -dontwarn coil.**
+
+# Extension APKs are compiled against these binary names and resolved by the
+# system class loader at runtime. Renaming a single member breaks every
+# extension silently, so the whole host surface stays verbatim.
+-keep class eu.kanade.tachiyomi.** { *; }
+-keep interface eu.kanade.tachiyomi.** { *; }
+-keep class app.yomi.extensions.** { *; }
+-keep class uy.kohesive.injekt.** { *; }
+-keep interface uy.kohesive.injekt.** { *; }
+# Extensions decode their JSON/Protobuf payloads with serializers generated in
+# their own APK. Those serializers call into this runtime reflectively.
+-keep class kotlinx.serialization.** { *; }
+-dontwarn eu.kanade.tachiyomi.**
+-dontwarn uy.kohesive.injekt.**
+-dontwarn kotlinx.serialization.**

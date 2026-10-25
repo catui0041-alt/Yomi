@@ -34,6 +34,7 @@ import app.yomi.ui.library.LibraryScreen
 import app.yomi.ui.manga.MangaScreen
 import app.yomi.ui.more.MoreScreen
 import app.yomi.ui.reader.ReaderScreen
+import app.yomi.ui.source.SourceScreen
 
 /**
  * The whole navigation of the app, in one function.
@@ -52,6 +53,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var mangaId by rememberSaveable { mutableStateOf<Long?>(null) }
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceId by rememberSaveable { mutableStateOf<String?>(null) }
     var splash by rememberSaveable { mutableStateOf(true) }
 
     // Reader controls and the splash are always dark, even in a light app theme.
@@ -78,11 +80,11 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         mangaId = null
     }
 
-    BackHandler(enabled = mangaId != null) {
-        if (chapterUrl != null) {
-            chapterUrl = null
-        } else {
-            mangaId = null
+    BackHandler(enabled = mangaId != null || sourceId != null) {
+        when {
+            chapterUrl != null -> chapterUrl = null
+            mangaId != null -> mangaId = null
+            else -> sourceId = null
         }
     }
 
@@ -109,6 +111,12 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                     onBack = closeManga,
                 )
 
+                sourceId != null -> SourceScreen(
+                    sourceId = sourceId!!,
+                    onOpen = openManga,
+                    onBack = { sourceId = null },
+                )
+
                 else -> {
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (tab) {
@@ -128,6 +136,8 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                                     tab = 0
                                     resume(id, url)
                                 },
+                                onOpenSource = { sourceId = it },
+                                onOpenExtensions = { tab = 3 },
                             )
 
                             2 -> HistoryScreen(onOpen = openManga, onResume = resume)

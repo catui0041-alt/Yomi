@@ -30,6 +30,10 @@
 | Room Runtime | `androidx.room:room-runtime` | 2.7.0 | Apache-2.0 | قاعدة البيانات |
 | Room KTX | `androidx.room:room-ktx` | 2.7.0 | Apache-2.0 | Coroutines/Flow |
 | Coil Compose | `io.coil-kt:coil-compose` | 2.7.0 | Apache-2.0 | تحميل الصور والأغلفة |
+| OkHttp + okhttp-brotli + okhttp-zstd | `com.squareup.okhttp3` | 5.4.0 | Apache-2.0 | شبكة الإضافات المثبّتة؛ التطبيق نفسه لا يرسل طلبًا |
+| jsoup | `org.jsoup:jsoup` | 1.22.2 | MIT | إضافات HTML تحلل الصفحات بهذه المكتبة |
+| Injekt (`mihonapp` patch) + injekt-core | `com.github.mihonapp:injekt` / `uy.kohesive.injekt:injekt-core` | `91edab2317` / 1.16.1 | MIT | بيئة الحقن التي تطلبها الإضافات |
+| AndroidX Preference + AppCompat | `androidx.preference:preference` / `androidx.appcompat:appcompat` | 1.2.1 / 1.7.0 | Apache-2.0 | `ConfigurableSource` وشاشات تفضيلات الإضافة |
 | Kotlinx Coroutines Android | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.10.2 | Apache-2.0 | العمل غير المتزامن |
 | Kotlinx Serialization JSON | `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.9.0 | Apache-2.0 | قراءة/كتابة JSON فقط، بلا Compose plugin |
 | Kotlin Standard Library | `org.jetbrains.kotlin:kotlin-stdlib` | 2.3.10 (متعدية) | Apache-2.0 | لغة Kotlin |
@@ -58,11 +62,13 @@
 | AndroidX Tracing | 1.2.0 | Apache-2.0 | `androidx.tracing.Trace` مطلوب عند إقلاع AndroidJUnitRunner؛ يُحفظ في APK الإصدار بقاعدة keep، والإصدار يطابق `releaseRuntimeClasspath` |
 | Keiyoushi Comic Fury / Pepper&Carrot / Webtoons | 1.6.0 / 1.6.0 / 1.6.2 | Apache-2.0 | APKs جرد M2 على GitHub؛ المصدر والبصمة في `compatibility/fixtures.json` |
 
-### 4.1 مضيف التوافق M2 (`:compatibility:host`)
+### 4.1 تشغيل الإضافات (`:extensions`) ومضيف M2 (`:compatibility:host`)
 
-حزمة APK عيّنة تُثبَّت على محاكي CI فقط لاختبار تحميل إضافات حقيقية. ليست
-جزءًا من Yomi ولا تُوزّع ولا تدخل `app`. التثبيت مقصود عند نسخ إضافات
-Keiyoushi المبنية مسبقًا (`libs.versions.toml`).
+مكتبة `:extensions` **تُحزَم في Yomi** منذ 0.7.0: سطح TachiyomiX 1.6، مساعد
+الشبكة ومدير APK. الاعتماديات نفسها مثبتة على إصدارات بناء Keiyoushi، وأي
+تحديث لأحدها يحتاج إعادة تشغيل بوابة M2 كاملة. أما `:compatibility:host` فحزمة
+APK عيّنة تُثبَّت على محاكي CI فقط لاختبار العينات الحقيقية، وليست جزءًا من
+Yomi ولا تُوزّع.
 
 | المكوّن | الإصدار | الرخصة | لماذا |
 |---|---|---|---|
@@ -73,15 +79,13 @@ Keiyoushi المبنية مسبقًا (`libs.versions.toml`).
 
 إجراء المحاكي في CI: `ReactiveCircus/android-emulator-runner` مثبت على
 `a421e43855164a8197daf9d8d40fe71c6996bb0d` (Apache-2.0).
-مراجعة POM والرخص بتاريخ 2026-10-24 موثقة في `LICENSING.md`؛ هذه الأدوات
-لا تُضاف إلى APK الموزع. صور وملفات الاختبار يولدها اختبار Yomi نفسه على المحاكي.
+مراجعة POM والرخص بتاريخ 2026-10-24 موثقة في `LICENSING.md`. منذ 0.7.0
+تُحزَم هذه الاعتماديات في APK الموزع عبر `:extensions`؛ عينات Keiyoushi نفسها
+لا تُحزَم أبدًا، وصور الاختبار يولدها اختبار Yomi على المحاكي.
 
-## 5. ما هو غير موجود عمدًا
+## 5. ما هو غير موجود بعد
 
-لا توجد في هذه النسخة:
-
-- `tachiyomix` / `extensions-lib` أو أي محمّل إضافات.
-- OkHttp / Retrofit / Ktor أو أي عميل HTTP.
+- متجر إضافات موقّع أو فهرس بعيد؛ التثبيت في 0.7.0 من ملف APK يختاره المستخدم.
 - WebView أو JS engine.
 - WorkManager أو إشعارات.
 - Hilt / Koin أو أي DI framework.
@@ -89,8 +93,9 @@ Keiyoushi المبنية مسبقًا (`libs.versions.toml`).
 - مكتبة PDF/CBZ متخصصة؛ استخراج ZIP يستخدم `java.util.zip`.
 - Firebase / Analytics / Crashlytics أو أي إرسال تلقائي.
 
-هذا ليس نقصًا في التدقيق، بل حالة مقصودة: Yomi 0.6.0 لا يملك صلاحية
-`INTERNET` أصلًا.
+صلاحية `INTERNET` أُضيفت في 0.7.0 لأن الإضافة المثبّتة تجلب فهرسها وصورها؛
+Yomi نفسه لا يرسل شيئًا، والرفّ المحلي والدليل يعملان بلا اتصال. لا إذن تخزين:
+الوصول عبر SAF كما كان.
 
 ## 6. ملاحظات ترخيص مهمة
 
@@ -114,6 +119,6 @@ Keiyoushi المبنية مسبقًا (`libs.versions.toml`).
 
 ## 8. الحالة
 
-خط الأساس نظيف من ناحية التراخيص المباشرة: كل ما يُحزَم في APK هو
-Apache-2.0. لا توجد تبعية GPL/LGPL/AGPL مرتبطة بالتطبيق. هذا تقييم للتبعيات
-المعلنة مباشرة، وليس رأيًا قانونيًا.
+خط الأساس نظيف من ناحية التراخيص المباشرة: كل ما يُحزَم في APK إما
+Apache-2.0 أو MIT (jsoup وInjekt). لا توجد تبعية GPL/LGPL/AGPL مرتبطة
+بالتطبيق. هذا تقييم للتبعيات المعلنة مباشرة، وليس رأيًا قانونيًا.

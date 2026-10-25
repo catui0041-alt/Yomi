@@ -20,10 +20,10 @@
 | Error Prone annotations 2.36.0 (اختبارات فقط) | Apache-2.0 | تعريفات annotations التي يحتاجها R8 لحزمة AndroidX Test |
 | AndroidX Tracing 1.2.0 (يبقى في APK الإصدار لبدء اختبارات الواجهة) | Apache-2.0 | فئة `androidx.tracing.Trace` التي يستدعيها AndroidJUnitRunner عند بدء العملية |
 | Keiyoushi: Comic Fury 1.6.0، Pepper&Carrot 1.6.0، Webtoons 1.6.2 | Apache-2.0 | APKs اختبار خارجية مثبتة بالبصمة؛ تُنزّل على GitHub فقط ولا تُوزّع مع Yomi |
-| OkHttp / okhttp-brotli / okhttp-zstd 5.4.0 | Apache-2.0 | في `:compatibility:host` وحده، وهو APK عيّنة لا يُوزّع |
-| jsoup 1.22.2 | MIT | في `:compatibility:host` وحده |
-| Injekt `com.github.mihonapp:injekt:91edab2317` + `injekt-core:1.16.1` | MIT | في `:compatibility:host` وحده؛ يوفر بيئة حقن الإضافات |
-| AndroidX Preference 1.2.1 + AppCompat 1.7.0 | Apache-2.0 | في `:compatibility:host` وحده |
+| OkHttp / okhttp-brotli / okhttp-zstd 5.4.0 | Apache-2.0 | يُحزَم في Yomi عبر `:extensions` لتشغيل شبكة الإضافات المثبّتة |
+| jsoup 1.22.2 | MIT | يُحزَم في Yomi عبر `:extensions` |
+| Injekt `com.github.mihonapp:injekt:91edab2317` + `injekt-core:1.16.1` | MIT | يُحزَم في Yomi عبر `:extensions`؛ يوفر بيئة حقن الإضافات |
+| AndroidX Preference 1.2.1 + AppCompat 1.7.0 | Apache-2.0 | يُحزَم في Yomi عبر `:extensions` |
 | ReactiveCircus Android Emulator Runner، مراجعة `a421e43855164a8197daf9d8d40fe71c6996bb0d` | Apache-2.0 | أداة CI، لا تُوزّع |
 | AGP / Gradle / KSP | Apache-2.0 | أدوات بناء، لا تُوزّع |
 
@@ -56,8 +56,9 @@
 و[`mihonapp/injekt:91edab2317`](https://jitpack.io/com/github/mihonapp/injekt/91edab2317/injekt-91edab2317.pom)
 → MIT. AndroidX Preference/AppCompat تتبعان
 [رخصة AndroidX](https://developer.android.com/jetpack/androidx/licenses) (Apache-2.0).
-كلها محصورة في `:compatibility:host`، وهو حزمة عيّنة للاختبار لا تدخل APK Yomi ولا
-تُوزّع؛ ولذلك لا تتغير رخصة التطبيق نفسه.
+كل ما سبق إما في `:compatibility:host` (حزمة عيّنة للاختبار لا تُوزَّع)، أو منذ
+0.7.0 في `:extensions` داخل Yomi نفسه. رخصة كل منها تسمح بالتوزيع داخل تطبيق
+مغلق المصدر مع الإشعارات، ولا تتغير رخصة التطبيق نفسه.
 
 رخصة Error Prone annotations 2.36.0 مؤكدة من
 [POM الرسمي](https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.36.0/error_prone_annotations-2.36.0.pom)

@@ -105,6 +105,7 @@ import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.source.SChapter
 import app.yomi.source.SPage
+import app.yomi.source.mihon.RemoteImageHeaders
 import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -657,6 +658,12 @@ private fun PageImage(
     val request = remember(page?.url, retry) {
         ImageRequest.Builder(context)
             .data(page?.url)
+            .apply {
+                // Extension pages may demand their source's User-Agent/Referer.
+                RemoteImageHeaders.forUrl(page?.url).forEach { (name, value) ->
+                    addHeader(name, value)
+                }
+            }
             .memoryCacheKey(page?.url?.let { "$it#retry=$retry" })
             .build()
     }

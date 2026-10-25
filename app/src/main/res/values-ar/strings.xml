@@ -18,6 +18,7 @@
     <string name="action_reload">إعادة التحميل</string>
     <string name="action_clear_search">مسح البحث</string>
     <string name="action_open">فتح</string>
+    <string name="action_cancel">إلغاء</string>
     <string name="error_unknown">خطأ غير معروف</string>
     <string name="source_local">الرفّ المحلي</string>
     <string name="source_guide">دليل يامي</string>
@@ -26,6 +27,7 @@
     <string name="badge_guide">دليل مدمج</string>
     <string name="badge_resume">متابعة</string>
     <string name="badge_guide_pages">مدمج · 12 صفحة</string>
+    <string name="badge_remote">إضافة</string>
 
     <!-- Library -->
     <string name="library_title">المكتبة</string>
@@ -140,7 +142,7 @@
     <string name="browse_on_shelf">على الرفّ</string>
     <string name="browse_sources">المصادر</string>
     <string name="browse_sources_supporting">ما يمكنه توفير الفصول</string>
-    <string name="browse_remote_disabled">الإضافات البعيدة غير مفعّلة في هذه النسخة. المتجر الموقّع والتحقق من التوقيع وسياسة المحتوى هي البوابة — لا واجهة تبدو مكتملة.</string>
+    <string name="browse_no_extensions">لا توجد مصادر إضافات بعد. انقر لفتح الإعدادات وتثبيت ملف APK لإضافة.</string>
     <string name="browse_guide_failed">تعذّر فتح الدليل: %1$s</string>
 
     <plurals name="device_title_count">
@@ -271,7 +273,7 @@
     <string name="more_sources">المصادر</string>
     <string name="more_sources_supporting">ما يمكنه توفير الفصول</string>
     <string name="more_installed">على هذا الجهاز</string>
-    <string name="more_remote_note">الإضافات البعيدة غير موصولة في هذه النسخة. واجهة المصدر التي ستُنفّذها موجودة أصلًا، لذا إضافتها لن تغيّر أي شاشة.</string>
+    <string name="more_remote_note">تظهر مصادر الإضافات المثبّتة هنا فور تحميلها، وتختفي عند تعطيلها. إزالة إضافة لا تمسّ المكتبة.</string>
     <string name="more_guide">الدليل</string>
     <string name="more_guide_supporting">اختياري، ومتاح دائمًا</string>
     <string name="more_guide_body">الدليل المدمج اثنتا عشرة صفحة أصلية، يُستورد عبر عقد المصدر نفسه الذي يستخدمه الرفّ الحقيقي. فتحه يجرّب القارئ وقائمة الفصول وحفظ التقدم على هذا الجهاز — بلا ملفات وبلا اتصال. ويمكن إزالته من الرفّ كأي عنوان آخر.</string>
@@ -310,4 +312,36 @@
     <string name="more_about">حول التطبيق</string>
     <string name="more_version">الإصدار %1$s (%2$d)</string>
     <string name="more_license">Yomi برنامج مغلق المصدر. مكتباته تبقى تحت رخصها الخاصة؛ راجع NOTICE.md في مستودع المصدر.</string>
+
+    <!-- تشغيل الإضافات (0.7.0) -->
+    <string name="source_missing">المصدر غير مثبّت</string>
+    <string name="source_missing_body">هذا المصدر تابع لإضافة معطّلة أو محذوفة. فعّلها من الإعدادات؛ عناوين المكتبة وفصولها وتقدّمها لا تتغيّر.</string>
+    <string name="source_load_failed">لم يستجب المصدر: %1$s</string>
+    <string name="source_open_failed">تعذّر فتح «%1$s»: %2$s</string>
+    <string name="source_search_hint">ابحث في هذا المصدر</string>
+    <string name="source_search_results">نتائج «%1$s»</string>
+    <string name="source_show_popular">الأكثر رواجًا</string>
+    <string name="source_unavailable">تعذّرت قراءة المصدر</string>
+    <string name="source_empty">لا شيء</string>
+    <string name="source_empty_body">لم يُعد «%1$s» أي عنوان.</string>
+    <string name="source_opening">يُضاف إلى المكتبة…</string>
+    <string name="source_tap_to_open">انقر للإضافة والقراءة</string>
+
+    <string name="more_extensions">الإضافات</string>
+    <string name="more_extensions_supporting">مصادر مثبّتة من ملفات APK</string>
+    <string name="more_extensions_body">ثبّت ملف APK لإضافة متوافقة مع Mihon لديك. يقرأ يامي الملف ويتحقق من شهادة توقيعه ولا يحتفظ به إلا إذا حمّل مصدرًا يعمل. الإضافة تعمل داخل يامي وتستخدم اتصاله — لا تثبّت إلا ما تثق به.</string>
+    <string name="more_extension_install">تثبيت إضافة من ملف APK</string>
+    <string name="more_extension_installing">جارٍ التثبيت…</string>
+    <string name="more_extension_installed">تم تثبيت %1$s.</string>
+    <string name="more_extension_install_failed">لم تُثبّت: %1$s</string>
+    <string name="more_extension_none">لا توجد إضافات مثبّتة.</string>
+    <string name="more_extension_meta">إصدار %1$s · %2$d مصادر</string>
+    <string name="more_extension_trusted">موثّقة</string>
+    <string name="more_extension_untrusted">موقّع غير معروف</string>
+    <string name="more_extension_disabled">معطّلة</string>
+    <string name="more_extension_enable">تفعيل</string>
+    <string name="more_extension_disable">تعطيل</string>
+    <string name="more_extension_remove">إزالة</string>
+    <string name="more_extension_remove_title">إزالة الإضافة؟</string>
+    <string name="more_extension_remove_body">سيُحذف ملف APK الخاص بـ«%1$s». عناوين المكتبة وفصولها وتقدّمها تبقى كما هي.</string>
 </resources>

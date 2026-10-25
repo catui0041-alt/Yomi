@@ -18,6 +18,7 @@
     <string name="action_reload">Reload</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_open">Open</string>
+    <string name="action_cancel">Cancel</string>
     <string name="error_unknown">unknown error</string>
     <string name="source_local">Local shelf</string>
     <string name="source_guide">Yomi field guide</string>
@@ -26,6 +27,7 @@
     <string name="badge_guide">BUILT-IN GUIDE</string>
     <string name="badge_resume">RESUME</string>
     <string name="badge_guide_pages">BUILT IN · 12 PAGES</string>
+    <string name="badge_remote">EXTENSION</string>
 
     <!-- Library -->
     <string name="library_title">Library</string>
@@ -124,7 +126,7 @@
     <string name="browse_on_shelf">On the shelf</string>
     <string name="browse_sources">Sources</string>
     <string name="browse_sources_supporting">What can provide chapters</string>
-    <string name="browse_remote_disabled">Remote extensions are not enabled in this build. The signed store, signature check and content policy are the gate — not UI that looks finished.</string>
+    <string name="browse_no_extensions">No extension sources yet. Tap to open Settings and install an extension APK.</string>
     <string name="browse_guide_failed">The guide could not be opened: %1$s</string>
 
     <plurals name="device_title_count">
@@ -243,7 +245,7 @@
     <string name="more_sources">Sources</string>
     <string name="more_sources_supporting">What can provide chapters</string>
     <string name="more_installed">On this device</string>
-    <string name="more_remote_note">Remote extensions are not wired up in this version. The source interface they will implement already exists, so adding them changes no screen.</string>
+    <string name="more_remote_note">Sources from installed extensions appear here as soon as they load, and disappear when disabled. Removing one never touches the library.</string>
     <string name="more_guide">Guide</string>
     <string name="more_guide_supporting">Optional, always available</string>
     <string name="more_guide_body">The built-in guide is twelve original pages, imported through the same source contract as a real shelf. Opening it exercises the reader, the chapter list and progress saving on this device — with no files and no connection. It can be removed from the shelf like any other title.</string>
@@ -282,4 +284,36 @@
     <string name="more_about">About</string>
     <string name="more_version">Version %1$s (%2$d)</string>
     <string name="more_license">Yomi is proprietary software. Its libraries remain under their own licenses; see NOTICE.md in the source repository.</string>
+
+    <!-- Extension runtime (0.7.0) -->
+    <string name="source_missing">Source not installed</string>
+    <string name="source_missing_body">This source belongs to an extension that is disabled or removed. Enable it in Settings; library titles, chapters and progress are unchanged.</string>
+    <string name="source_load_failed">The source did not answer: %1$s</string>
+    <string name="source_open_failed">Could not open “%1$s”: %2$s</string>
+    <string name="source_search_hint">Search this source</string>
+    <string name="source_search_results">Results for “%1$s”</string>
+    <string name="source_show_popular">Popular</string>
+    <string name="source_unavailable">The source could not be read</string>
+    <string name="source_empty">Nothing found</string>
+    <string name="source_empty_body">“%1$s” returned no titles.</string>
+    <string name="source_opening">Adding to library…</string>
+    <string name="source_tap_to_open">Tap to add and read</string>
+
+    <string name="more_extensions">Extensions</string>
+    <string name="more_extensions_supporting">Sources installed from APK files</string>
+    <string name="more_extensions_body">Install a Mihon-compatible extension APK you already have. Yomi reads the file, checks its signing certificate, and keeps it only if it loads a working source. Extensions run inside Yomi and use its network access — install only what you trust.</string>
+    <string name="more_extension_install">Install extension from APK</string>
+    <string name="more_extension_installing">Installing…</string>
+    <string name="more_extension_installed">%1$s is installed.</string>
+    <string name="more_extension_install_failed">Not installed: %1$s</string>
+    <string name="more_extension_none">No extensions installed.</string>
+    <string name="more_extension_meta">v%1$s · %2$d sources</string>
+    <string name="more_extension_trusted">TRUSTED</string>
+    <string name="more_extension_untrusted">UNVERIFIED SIGNER</string>
+    <string name="more_extension_disabled">DISABLED</string>
+    <string name="more_extension_enable">Enable</string>
+    <string name="more_extension_disable">Disable</string>
+    <string name="more_extension_remove">Remove</string>
+    <string name="more_extension_remove_title">Remove extension?</string>
+    <string name="more_extension_remove_body">The APK for “%1$s” is deleted. Library titles, chapters and progress stay where they are.</string>
 </resources>

@@ -24,8 +24,8 @@ android {
         applicationId = "app.yomi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         vectorDrawables.useSupportLibrary = true
@@ -124,6 +124,11 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.coil.compose)
+
+    // Extension runtime: TachiyomiX 1.6 stubs, the network helper and the APK
+    // manager. Kept in its own module so no `eu.kanade.*` type can leak into
+    // the UI or the Room entities.
+    implementation(project(":extensions"))
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

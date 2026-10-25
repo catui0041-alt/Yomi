@@ -21,6 +21,10 @@ inside a closed-source application.
 | kotlinx.coroutines (`org.jetbrains.kotlinx`) | Apache-2.0 | |
 | kotlinx.serialization JSON (`org.jetbrains.kotlinx:kotlinx-serialization-json`) | Apache-2.0 | JSON parsing/writing for backup files; no compiler plugin |
 | Coil (`io.coil-kt:coil-compose`) | Apache-2.0 | Image loading |
+| OkHttp 5.4.0, okhttp-brotli 5.4.0, okhttp-zstd 5.4.0 (`com.squareup.okhttp3`) | Apache-2.0 | Network stack for installed extensions; the built-in app still makes no request of its own |
+| jsoup 1.22.2 (`org.jsoup:jsoup`) | MIT | HTML extensions use it at runtime |
+| Injekt (`com.github.mihonapp:injekt:91edab2317`, `uy.kohesive.injekt:injekt-core:1.16.1`) | MIT | Dependency bindings the extension API expects (`NetworkHelper`, `Json`) |
+| AndroidX Preference 1.2.1, AppCompat 1.7.0 | Apache-2.0 | `ConfigurableSource` contract and extension preference screens |
 
 ## Build-time only (not distributed in the APK)
 
@@ -44,10 +48,10 @@ inside a closed-source application.
 | Error Prone annotations 2.36.0 (`com.google.errorprone:error_prone_annotations`, test APK only) | Apache-2.0 |
 | AndroidX Tracing 1.2.0 (`androidx.tracing:tracing`, kept in the release APK for instrumentation) | Apache-2.0 |
 | Keiyoushi Comic Fury 1.6.0, Pepper&Carrot 1.6.0, Webtoons 1.6.2 (pinned external APK fixtures in `compatibility/fixtures.json`; downloaded only on GitHub) | Apache-2.0 |
-| OkHttp 5.4.0, okhttp-brotli 5.4.0, okhttp-zstd 5.4.0 (`com.squareup.okhttp3`) | Apache-2.0 | `:compatibility:host` fixture APK only; never in Yomi |
-| jsoup 1.22.2 (`org.jsoup:jsoup`) | MIT | `:compatibility:host` fixture APK only |
-| Injekt (`com.github.mihonapp:injekt:91edab2317`, `uy.kohesive.injekt:injekt-core:1.16.1`) | MIT | `:compatibility:host` fixture APK only |
-| AndroidX Preference 1.2.1, AppCompat 1.7.0 | Apache-2.0 | `:compatibility:host` fixture APK only |
+
+Extension APKs themselves are not part of Yomi. A user who installs one installs a
+third-party package under that package's own license; Yomi bundles only the host
+runtime listed above.
 
 ## Original assets
 

@@ -27,6 +27,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "Yomi"
 include(":app")
+// Shipped runtime for TachiyomiX-compatible extensions: the API stubs, the
+// network helper and the APK manager. It owns no Yomi model and no UI.
+include(":extensions")
 // Isolated feasibility host for M2. It is test-only: it is never packaged into
 // the Yomi app, and it deliberately owns the TachiyomiX API surface so the
 // extension classloader cannot see Yomi internals.

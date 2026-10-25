@@ -1,5 +1,6 @@
 package app.yomi
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -9,9 +10,13 @@ import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
+import app.yomi.source.Source
 import app.yomi.source.SourceRegistry
 import app.yomi.source.demo.DemoSource
 import app.yomi.source.local.LocalSource
+import app.yomi.source.mihon.MihonSource
+import app.yomi.extensions.ExtensionManager
+import app.yomi.extensions.MihonHost
 import app.yomi.source.local.ShelfLocation
 
 /**
@@ -30,6 +35,7 @@ object Graph {
     private var appearanceSettingsStore: AppearanceSettingsStore? = null
     private var shelfLocationStore: ShelfLocation? = null
     private var demoSource: DemoSource? = null
+    private var extensionManager: ExtensionManager? = null
 
     val library: LibraryRepository
         get() {
@@ -54,7 +60,17 @@ object Graph {
         localSource = local
         val demo = DemoSource(appContext)
         demoSource = demo
-        registry = SourceRegistry(listOf(local, demo))
+        // Injekt bindings and the OkHttp stack must exist before a single
+        // extension class is initialised.
+        MihonHost.install(appContext as Application)
+        extensionManager = ExtensionManager(appContext)
+        registry = SourceRegistry {
+            buildList {
+                add(local)
+                add(demo)
+                addAll(extensionSources())
+            }
+        }
         // Read before the first frame: a saved RTL chapter must not flash LTR.
         readerSettingsStore = ReaderSettingsStore(appContext)
         appearanceSettingsStore = AppearanceSettingsStore(appContext)
@@ -65,6 +81,17 @@ object Graph {
     fun demo(): DemoSource = requireNotNull(demoSource) { "Graph not initialised" }
 
     fun sources(): SourceRegistry = requireNotNull(registry) { "Graph not initialised" }
+
+    fun extensions(): ExtensionManager =
+        requireNotNull(extensionManager) { "Graph not initialised" }
+
+    /**
+     * Loaded extensions are wrapped on demand. The adapter is a thin stateless
+     * bridge, so a fresh wrapper after enable/disable is cheaper than a cache
+     * that could hand out a source from an APK the user just removed.
+     */
+    private fun extensionSources(): List<Source> =
+        extensionManager?.sources().orEmpty().map { MihonSource(it) }
 
     val readerSettings: ReaderSettingsStore
         get() = requireNotNull(readerSettingsStore) { "Graph not initialised" }

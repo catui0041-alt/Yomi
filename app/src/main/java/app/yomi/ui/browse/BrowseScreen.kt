@@ -19,7 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ import app.yomi.design.YTopBar
 import app.yomi.design.YomiTheme
 import app.yomi.source.SManga
 import app.yomi.source.mangaId
+import app.yomi.source.mihon.MihonSource
 import app.yomi.ui.common.openGuide
 import app.yomi.ui.common.sourceBadge
 import app.yomi.ui.common.sourceLabel
@@ -79,6 +82,8 @@ import kotlinx.coroutines.withContext
 fun BrowseScreen(
     onOpen: (Long) -> Unit,
     onOpenGuide: (Long, String) -> Unit,
+    onOpenSource: (String) -> Unit,
+    onOpenExtensions: () -> Unit,
 ) {
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
@@ -230,7 +235,10 @@ fun BrowseScreen(
                 title = stringResource(R.string.browse_sources),
                 supporting = stringResource(R.string.browse_sources_supporting),
             )
-            SourceCard()
+            SourceList(
+                onOpenSource = onOpenSource,
+                onOpenExtensions = onOpenExtensions,
+            )
         }
     }
 }
@@ -293,13 +301,18 @@ private fun GuideHero(busy: Boolean, onStart: () -> Unit) {
 }
 
 @Composable
-private fun SourceCard() {
+private fun SourceList(
+    onOpenSource: (String) -> Unit,
+    onOpenExtensions: () -> Unit,
+) {
+    val sources = Graph.sources().all()
+    val remote = sources.filter { MihonSource.isMihon(it.id) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = YSpace.gutter),
     ) {
-        Graph.sources().all().forEach { source ->
+        sources.filterNot { MihonSource.isMihon(it.id) }.forEach { source ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -335,16 +348,66 @@ private fun SourceCard() {
                 YBadge(text = sourceBadge(source.id), accent = true)
             }
         }
-        Spacer(Modifier.height(YSpace.sm))
-        Text(
-            text = stringResource(R.string.browse_remote_disabled),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .clip(RoundedCornerShape(YRadius.control))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(YSpace.md),
-        )
+
+        remote.forEach { source ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(YRadius.control))
+                    .clickable { onOpenSource(source.id) }
+                    .padding(vertical = YSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(YRadius.control))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(YSpace.md))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = source.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = source.language.uppercase(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        if (remote.isEmpty()) {
+            Text(
+                text = stringResource(R.string.browse_no_extensions),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(YRadius.control))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onOpenExtensions)
+                    .padding(YSpace.md),
+            )
+        }
         Spacer(Modifier.height(YSpace.xl))
     }
 }
