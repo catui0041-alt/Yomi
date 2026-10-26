@@ -204,6 +204,12 @@
     <string name="manga_refresh_running">جارٍ فحص المصدر…</string>
     <string name="manga_refresh_none">لا فصول جديدة</string>
     <string name="manga_refresh_failed">تعذّر التحديث: %1$s</string>
+    <string name="manga_download_chapter">تحميل الفصل</string>
+    <string name="manga_download_remove">إزالة التحميل</string>
+    <string name="manga_download_progress">جارٍ التحميل %1$d/%2$d</string>
+    <string name="manga_download_complete">محمّل</string>
+    <string name="manga_download_failed">فشل التحميل: %1$s</string>
+    <string name="manga_download_no_space">لا توجد مساحة حرة كافية</string>
 
     <plurals name="manga_refresh_new">
         <item quantity="zero">لا فصول جديدة</item>

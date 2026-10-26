@@ -60,6 +60,7 @@ import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.data.filterChapters
+import app.yomi.download.DownloadResult
 import app.yomi.data.newChapterUrls
 import app.yomi.data.resumeChapter
 import app.yomi.source.SManga
@@ -102,6 +103,12 @@ fun MangaScreen(
     var refreshError by remember { mutableStateOf<String?>(null) }
     var inLibrary by remember { mutableStateOf(false) }
     var favorite by remember { mutableStateOf(false) }
+    // Download state is kept outside the database on purpose: the files are the
+    // truth, and this is only a view of them that is refreshed when they change.
+    var downloadTick by remember { mutableStateOf(0) }
+    var downloadedUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeDownloads by remember { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
+    var downloadFailures by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var chapterQuery by rememberSaveable { mutableStateOf("") }
     val visibleChapters = remember(chapters, chapterQuery) {
@@ -115,6 +122,50 @@ fun MangaScreen(
     }
 
     val resume = remember(chapters) { resumeChapter(chapters) }
+
+    // Listing the downloaded chapters touches the disk, so it happens off the
+    // main thread and only when the chapter list or the answers change.
+    LaunchedEffect(mangaId, chapters, downloadTick) {
+        downloadedUrls = if (chapters.isEmpty()) {
+            emptySet()
+        } else {
+            withContext(Dispatchers.IO) {
+                Graph.downloads.completedChapters(mangaId, chapters.map { it.url })
+            }
+        }
+    }
+
+    fun startDownload(chapter: ChapterEntity) {
+        val title = manga ?: return
+        if (activeDownloads.containsKey(chapter.url)) return
+        scope.launch {
+            downloadFailures = downloadFailures - chapter.url
+            activeDownloads = activeDownloads + (chapter.url to (0 to 0))
+            val result = Graph.downloader.download(title, chapter) { stored, total ->
+                activeDownloads = activeDownloads + (chapter.url to (stored to total))
+            }
+            activeDownloads = activeDownloads - chapter.url
+            when (result) {
+                is DownloadResult.Stored -> downloadTick++
+                is DownloadResult.Partial -> {
+                    downloadFailures = downloadFailures + (chapter.url to result.reason)
+                }
+
+                is DownloadResult.NoSpace -> {
+                    downloadFailures = downloadFailures +
+                        (chapter.url to context.getString(R.string.manga_download_no_space))
+                }
+            }
+        }
+    }
+
+    fun removeDownload(chapter: ChapterEntity) {
+        scope.launch {
+            withContext(Dispatchers.IO) { Graph.downloads.remove(mangaId, chapter.url) }
+            downloadFailures = downloadFailures - chapter.url
+            downloadTick++
+        }
+    }
 
     // One source round-trip, then the repository merges it. Read state, page
     // counts and reading time are preserved there, so a refresh cannot undo what
@@ -425,12 +476,17 @@ fun MangaScreen(
                 ChapterRow(
                     chapter = chapter,
                     current = chapter.url == resume?.url && !chapter.read,
+                    downloading = activeDownloads[chapter.url],
+                    downloaded = chapter.url in downloadedUrls,
+                    downloadFailure = downloadFailures[chapter.url],
                     onClick = { onOpenChapter(chapter.url) },
                     onSetRead = { read ->
                         scope.launch {
                             Graph.library.setChapterRead(mangaId, chapter.url, read)
                         }
                     },
+                    onDownload = { startDownload(chapter) },
+                    onRemoveDownload = { removeDownload(chapter) },
                 )
             }
         }
@@ -451,8 +507,13 @@ fun MangaScreen(
 private fun ChapterRow(
     chapter: ChapterEntity,
     current: Boolean,
+    downloading: Pair<Int, Int>?,
+    downloaded: Boolean,
+    downloadFailure: String?,
     onClick: () -> Unit,
     onSetRead: (Boolean) -> Unit,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column {
@@ -509,6 +570,32 @@ private fun ChapterRow(
                         },
                     )
                 }
+                val downloadLabel = when {
+                    downloading != null -> stringResource(
+                        R.string.manga_download_progress,
+                        downloading.first,
+                        downloading.second,
+                    )
+
+                    downloadFailure != null -> stringResource(
+                        R.string.manga_download_failed,
+                        downloadFailure,
+                    )
+
+                    downloaded -> stringResource(R.string.manga_download_complete)
+                    else -> null
+                }
+                if (downloadLabel != null) {
+                    Text(
+                        text = downloadLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            downloadFailure != null -> MaterialTheme.colorScheme.error
+                            downloaded -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
             }
             if (chapter.read) {
                 Icon(
@@ -549,6 +636,24 @@ private fun ChapterRow(
                             onSetRead(!chapter.read)
                         },
                     )
+                    if (downloaded) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.manga_download_remove)) },
+                            onClick = {
+                                menu = false
+                                onRemoveDownload()
+                            },
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.manga_download_chapter)) },
+                            enabled = downloading == null,
+                            onClick = {
+                                menu = false
+                                onDownload()
+                            },
+                        )
+                    }
                 }
             }
         }

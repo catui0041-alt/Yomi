@@ -184,6 +184,12 @@
     <string name="manga_refresh_running">Checking the source…</string>
     <string name="manga_refresh_none">No new chapters</string>
     <string name="manga_refresh_failed">Could not refresh: %1$s</string>
+    <string name="manga_download_chapter">Download chapter</string>
+    <string name="manga_download_remove">Remove download</string>
+    <string name="manga_download_progress">Downloading %1$d/%2$d</string>
+    <string name="manga_download_complete">Downloaded</string>
+    <string name="manga_download_failed">Download failed: %1$s</string>
+    <string name="manga_download_no_space">Not enough free space</string>
 
     <plurals name="manga_refresh_new">
         <item quantity="one">%1$d new chapter</item>

@@ -218,6 +218,17 @@ fun ReaderScreen(
         }
         chapter = current
 
+        // A downloaded chapter is read from disk and never asks the network,
+        // and never needs its source installed. That is the whole point of
+        // having downloaded it.
+        val stored = withContext(Dispatchers.IO) {
+            Graph.downloads.localPages(mangaId, chapterUrl)
+        }
+        if (stored != null) {
+            pages = stored.mapIndexed { index, path -> SPage(index, path) }
+            return@LaunchedEffect
+        }
+
         val source = Graph.sources().byId(title.sourceId)
         if (source == null) {
             error = context.getString(R.string.reader_source_missing, title.sourceId)

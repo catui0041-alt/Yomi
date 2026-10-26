@@ -10,6 +10,10 @@ import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
+import app.yomi.download.DownloadCoordinator
+import app.yomi.download.DownloadEngine
+import app.yomi.download.FileChapterStorage
+import app.yomi.download.HttpPageFetcher
 import app.yomi.source.Source
 import app.yomi.source.SourceRegistry
 import app.yomi.source.demo.DemoSource
@@ -18,6 +22,7 @@ import app.yomi.source.mihon.MihonSource
 import app.yomi.extensions.ExtensionManager
 import app.yomi.extensions.MihonHost
 import app.yomi.source.local.ShelfLocation
+import java.io.File
 
 /**
  * Manual dependency container, initialised once from [YomiApplication].
@@ -36,6 +41,8 @@ object Graph {
     private var shelfLocationStore: ShelfLocation? = null
     private var demoSource: DemoSource? = null
     private var extensionManager: ExtensionManager? = null
+    private var chapterStorage: FileChapterStorage? = null
+    private var downloadCoordinator: DownloadCoordinator? = null
 
     val library: LibraryRepository
         get() {
@@ -71,6 +78,10 @@ object Graph {
                 addAll(extensionSources())
             }
         }
+        // Downloads live in the app's own storage: no permission prompt, no SAF
+        // grant to lose, and the files disappear with the app rather than
+        // scattering into someone's pictures folder.
+        chapterStorage = FileChapterStorage(File(appContext.filesDir, "downloads"))
         // Read before the first frame: a saved RTL chapter must not flash LTR.
         readerSettingsStore = ReaderSettingsStore(appContext)
         appearanceSettingsStore = AppearanceSettingsStore(appContext)
@@ -92,6 +103,23 @@ object Graph {
      */
     private fun extensionSources(): List<Source> =
         extensionManager?.sources().orEmpty().map { MihonSource(it) }
+
+    val downloads: FileChapterStorage
+        get() = requireNotNull(chapterStorage) { "Graph not initialised" }
+
+    /** Built on first use: the fetcher opens no connection until asked to. */
+    val downloader: DownloadCoordinator
+        get() {
+            val existing = downloadCoordinator
+            if (existing != null) return existing
+            return DownloadCoordinator(
+                sources = { sources() },
+                engine = DownloadEngine(
+                    fetcher = HttpPageFetcher(),
+                    storage = downloads,
+                ),
+            ).also { downloadCoordinator = it }
+        }
 
     val readerSettings: ReaderSettingsStore
         get() = requireNotNull(readerSettingsStore) { "Graph not initialised" }
