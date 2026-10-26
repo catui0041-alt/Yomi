@@ -1,5 +1,7 @@
 package app.yomi.data
 
+import app.yomi.source.SChapter
+
 /**
  * Which chapter a "continue" action should open.
  *
@@ -17,6 +19,19 @@ fun filterChapters(chapters: List<ChapterEntity>, query: String): List<ChapterEn
     val needle = query.trim()
     if (needle.isEmpty()) return chapters
     return chapters.filter { it.name.contains(needle, ignoreCase = true) }
+}
+
+/**
+ * The chapters a refresh actually brought in: incoming urls the shelf has never
+ * stored. A known url can still change its name or date, so it is not news and
+ * must not raise an update every time the source is checked.
+ */
+fun newChapterUrls(
+    existing: List<ChapterEntity>,
+    incoming: List<SChapter>,
+): List<String> {
+    val known = existing.mapTo(HashSet(existing.size)) { it.url }
+    return incoming.map { it.url }.filterNot { it in known }
 }
 
 fun resumeChapter(chapters: List<ChapterEntity>): ChapterEntity? {

@@ -176,6 +176,15 @@
     <string name="manga_read_desc">Read</string>
     <string name="manga_chapters_summary">%1$s · %2$s</string>
     <string name="manga_no_chapters_summary">No chapters</string>
+    <string name="manga_refresh">Refresh chapters</string>
+    <string name="manga_refresh_running">Checking the source…</string>
+    <string name="manga_refresh_none">No new chapters</string>
+    <string name="manga_refresh_failed">Could not refresh: %1$s</string>
+
+    <plurals name="manga_refresh_new">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
 
     <plurals name="manga_unread_count">
         <item quantity="one">%d unread</item>

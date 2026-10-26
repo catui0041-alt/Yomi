@@ -196,6 +196,19 @@
     <string name="manga_read_desc">مقروء</string>
     <string name="manga_chapters_summary">%1$s · %2$s</string>
     <string name="manga_no_chapters_summary">لا فصول</string>
+    <string name="manga_refresh">تحديث الفصول</string>
+    <string name="manga_refresh_running">جارٍ فحص المصدر…</string>
+    <string name="manga_refresh_none">لا فصول جديدة</string>
+    <string name="manga_refresh_failed">تعذّر التحديث: %1$s</string>
+
+    <plurals name="manga_refresh_new">
+        <item quantity="zero">لا فصول جديدة</item>
+        <item quantity="one">وصل فصل جديد</item>
+        <item quantity="two">وصل فصلان جديدان</item>
+        <item quantity="few">وصلت %1$d فصول جديدة</item>
+        <item quantity="many">وصل %1$d فصلًا جديدًا</item>
+        <item quantity="other">وصل %1$d فصل جديد</item>
+    </plurals>
 
     <plurals name="manga_unread_count">
         <item quantity="zero">لا فصول غير مقروءة</item>

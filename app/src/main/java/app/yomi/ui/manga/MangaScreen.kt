@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,7 +60,9 @@ import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.data.filterChapters
+import app.yomi.data.newChapterUrls
 import app.yomi.data.resumeChapter
+import app.yomi.source.SManga
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
 import app.yomi.design.YBadge
@@ -70,7 +74,10 @@ import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.design.YTopBar
 import app.yomi.ui.common.sourceBadge
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One title: cover, facts, and its chapter list.
@@ -89,6 +96,10 @@ fun MangaScreen(
     var manga by remember { mutableStateOf<MangaEntity?>(null) }
     val chapters by Graph.library.observeChapters(mangaId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshNote by remember { mutableStateOf<String?>(null) }
+    var refreshError by remember { mutableStateOf<String?>(null) }
     var inLibrary by remember { mutableStateOf(false) }
     var favorite by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -105,6 +116,64 @@ fun MangaScreen(
 
     val resume = remember(chapters) { resumeChapter(chapters) }
 
+    // One source round-trip, then the repository merges it. Read state, page
+    // counts and reading time are preserved there, so a refresh cannot undo what
+    // the reader already did.
+    fun refreshChapters() {
+        val title = manga ?: return
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            refreshNote = null
+            refreshError = null
+            try {
+                val source = Graph.sources().byId(title.sourceId)
+                    ?: error(context.getString(R.string.reader_source_missing, title.sourceId))
+                val incoming = withContext(Dispatchers.IO) {
+                    source.chapters(
+                        SManga(
+                            url = title.url,
+                            title = title.title,
+                            author = title.author,
+                            description = title.description,
+                            coverUrl = title.coverUrl,
+                        ),
+                    )
+                }
+                val arrived = newChapterUrls(chapters, incoming)
+                Graph.library.saveChapters(
+                    incoming.map { chapter ->
+                        ChapterEntity(
+                            mangaId = mangaId,
+                            url = chapter.url,
+                            name = chapter.name,
+                            number = chapter.number,
+                            uploadedAt = chapter.uploadedAt,
+                        )
+                    },
+                )
+                refreshNote = if (arrived.isEmpty()) {
+                    context.getString(R.string.manga_refresh_none)
+                } else {
+                    context.resources.getQuantityString(
+                        R.plurals.manga_refresh_new,
+                        arrived.size,
+                        arrived.size,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                refreshError = context.getString(
+                    R.string.manga_refresh_failed,
+                    failure.message ?: context.getString(R.string.error_unknown),
+                )
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
     // The bar is drawn over the list instead of inside it: the title stays
     // reachable at chapter 80, and the body below never repeats it.
     val topBar: @Composable () -> Unit = {
@@ -119,6 +188,12 @@ fun MangaScreen(
                 )
             },
             actions = {
+                YIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    label = stringResource(R.string.manga_refresh),
+                    enabled = !refreshing && manga != null,
+                    onClick = { refreshChapters() },
+                )
                 YIconButton(
                     icon = if (favorite) {
                         Icons.Rounded.Favorite
@@ -158,6 +233,30 @@ fun MangaScreen(
                 .fillMaxSize()
                 .testTag("manga-chapters"),
         ) {
+            if (refreshing || refreshError != null || refreshNote != null) {
+                item {
+                    val note = when {
+                        refreshing -> stringResource(R.string.manga_refresh_running)
+                        refreshError != null -> refreshError!!
+                        else -> refreshNote!!
+                    }
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (refreshError != null) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(
+                            start = YSpace.gutter,
+                            end = YSpace.gutter,
+                            top = YSpace.sm,
+                        ),
+                    )
+                }
+            }
+
             item {
                 Box(
                     modifier = Modifier

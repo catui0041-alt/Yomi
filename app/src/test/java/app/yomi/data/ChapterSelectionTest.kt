@@ -1,5 +1,6 @@
 package app.yomi.data
 
+import app.yomi.source.SChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -72,6 +73,23 @@ class ChapterSelectionTest {
             filterChapters(chapters, " story ").map { it.name },
         )
         assertEquals(emptyList<String>(), filterChapters(chapters, "42").map { it.name })
+    }
+
+    @Test
+    fun `a refresh only reports chapters the shelf has never stored`() {
+        val existing = listOf(
+            chapter(number = 1f, page = 9, read = true, readAt = 10),
+            chapter(number = 2f, page = 3, read = false, readAt = 20),
+        )
+        val incoming = listOf(
+            SChapter(url = "chapter-1.0", name = "Chapter 1", number = 1f),
+            // A renamed chapter is an update to a known row, not a new chapter.
+            SChapter(url = "chapter-2.0", name = "Chapter 2 remastered", number = 2f),
+            SChapter(url = "chapter-3.0", name = "Chapter 3", number = 3f),
+        )
+
+        assertEquals(listOf("chapter-3.0"), newChapterUrls(existing, incoming))
+        assertEquals(emptyList<String>(), newChapterUrls(existing, emptyList()))
     }
 
     private fun chapter(
