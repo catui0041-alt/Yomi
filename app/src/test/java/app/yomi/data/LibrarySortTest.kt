@@ -155,8 +155,12 @@ class LibrarySortTest {
     @Test
     fun `a null source keeps every shelf row in order`() {
         val rows = listOf(
-            LibraryEntry(manga(id = 1, title = "Alpha")),
-            LibraryEntry(manga(id = 2, title = "Beta", sourceId = "mihon:7")),
+            LibraryEntry(manga(id = 1, title = "Alpha"), totalChapters = 0, readChapters = 0),
+            LibraryEntry(
+                manga(id = 2, title = "Beta", sourceId = "mihon:7"),
+                totalChapters = 0,
+                readChapters = 0,
+            ),
         )
 
         assertEquals(rows, filterLibraryEntriesBySource(rows, null))
@@ -165,10 +169,22 @@ class LibrarySortTest {
     @Test
     fun `source filter keeps only exact matches and their order`() {
         val rows = listOf(
-            LibraryEntry(manga(id = 1, title = "Alpha")),
-            LibraryEntry(manga(id = 2, title = "Beta", sourceId = "mihon:7")),
-            LibraryEntry(manga(id = 3, title = "Gamma", sourceId = "mihon:7")),
-            LibraryEntry(manga(id = 4, title = "Delta", sourceId = "mihon:70")),
+            LibraryEntry(manga(id = 1, title = "Alpha"), totalChapters = 0, readChapters = 0),
+            LibraryEntry(
+                manga(id = 2, title = "Beta", sourceId = "mihon:7"),
+                totalChapters = 0,
+                readChapters = 0,
+            ),
+            LibraryEntry(
+                manga(id = 3, title = "Gamma", sourceId = "mihon:7"),
+                totalChapters = 0,
+                readChapters = 0,
+            ),
+            LibraryEntry(
+                manga(id = 4, title = "Delta", sourceId = "mihon:70"),
+                totalChapters = 0,
+                readChapters = 0,
+            ),
         )
 
         assertEquals(
