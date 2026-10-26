@@ -56,6 +56,9 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceId by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    // Carried into GlobalSearchScreen so "search every source" opens on the
+    // query the reader already typed, instead of an empty field.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var splash by rememberSaveable { mutableStateOf(true) }
 
     // Reader controls and the splash are always dark, even in a light app theme.
@@ -121,6 +124,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                 )
 
                 searching -> GlobalSearchScreen(
+                    initialQuery = searchQuery,
                     onOpen = openManga,
                     onBack = { searching = false },
                 )
@@ -136,6 +140,10 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                                     resume(id, url)
                                 },
                                 onBrowse = { tab = 1 },
+                                onSearchSources = { query ->
+                                    searchQuery = query
+                                    searching = true
+                                },
                             )
 
                             1 -> BrowseScreen(
@@ -149,7 +157,10 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                                     sourceId = it
                                 },
                                 onOpenExtensions = { tab = 3 },
-                                onOpenSearch = { searching = true },
+                                onOpenSearch = {
+                                    searchQuery = ""
+                                    searching = true
+                                },
                             )
 
                             2 -> HistoryScreen(onOpen = openManga, onResume = resume)

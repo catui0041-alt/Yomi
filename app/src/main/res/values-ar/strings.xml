@@ -65,6 +65,8 @@
     <string name="library_no_matches_title">لا نتائج مطابقة</string>
     <string name="library_no_matches_body">لا يوجد عنوان أو مؤلف يطابق «%1$s».</string>
     <string name="library_filter_all">الكل</string>
+    <string name="library_source_all">كل المصادر</string>
+    <string name="library_search_sources">ابحث في كل المصادر عن «%1$s»</string>
     <string name="library_filter_unread">غير المقروء</string>
     <string name="library_filter_favorites">المفضلة</string>
     <string name="library_filter_unread_empty_title">كل شيء مقروء</string>

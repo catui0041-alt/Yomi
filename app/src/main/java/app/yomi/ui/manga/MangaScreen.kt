@@ -105,54 +105,59 @@ fun MangaScreen(
 
     val resume = remember(chapters) { resumeChapter(chapters) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = YSpace.pageBottom),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("manga-chapters")
-                .statusBarsPadding(),
-        ) {
-            item {
-                YTopBar(
-                    title = manga?.title.orEmpty(),
-                    subtitle = manga?.author,
-                    leading = {
-                        YIconButton(
-                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                            label = stringResource(R.string.manga_back),
-                            onClick = onBack,
-                        )
+    // The bar is drawn over the list instead of inside it: the title stays
+    // reachable at chapter 80, and the body below never repeats it.
+    val topBar: @Composable () -> Unit = {
+        YTopBar(
+            title = manga?.title.orEmpty(),
+            subtitle = manga?.author,
+            leading = {
+                YIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    label = stringResource(R.string.manga_back),
+                    onClick = onBack,
+                )
+            },
+            actions = {
+                YIconButton(
+                    icon = if (favorite) {
+                        Icons.Rounded.Favorite
+                    } else {
+                        Icons.Rounded.FavoriteBorder
                     },
-                    actions = {
-                        YIconButton(
-                            icon = if (favorite) {
-                                Icons.Rounded.Favorite
-                            } else {
-                                Icons.Rounded.FavoriteBorder
-                            },
-                            label = stringResource(
-                                if (favorite) {
-                                    R.string.manga_favorite_remove
-                                } else {
-                                    R.string.manga_favorite_add
-                                },
-                            ),
-                            tint = if (favorite) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            onClick = {
-                                val next = !favorite
-                                favorite = next
-                                scope.launch { Graph.library.setFavorite(mangaId, next) }
-                            },
-                        )
+                    label = stringResource(
+                        if (favorite) {
+                            R.string.manga_favorite_remove
+                        } else {
+                            R.string.manga_favorite_add
+                        },
+                    ),
+                    tint = if (favorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    onClick = {
+                        val next = !favorite
+                        favorite = next
+                        scope.launch { Graph.library.setFavorite(mangaId, next) }
                     },
                 )
-            }
+            },
+        )
+    }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(top = YSize.topBar, bottom = YSpace.pageBottom),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("manga-chapters"),
+        ) {
             item {
                 Box(
                     modifier = Modifier
@@ -181,14 +186,6 @@ fun MangaScreen(
                                     accent = true,
                                 )
                                 Spacer(Modifier.height(YSpace.sm))
-                                Text(
-                                    text = manga?.title.orEmpty(),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(YSpace.xs))
                                 Text(
                                     text = chapterSummary(chapters),
                                     style = MaterialTheme.typography.bodySmall,
@@ -337,6 +334,16 @@ fun MangaScreen(
                     },
                 )
             }
+        }
+
+        // Opaque and drawn after the list, so a chapter scrolling underneath
+        // never shows through the title.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            topBar()
         }
     }
 }

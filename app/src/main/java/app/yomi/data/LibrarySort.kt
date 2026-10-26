@@ -89,3 +89,17 @@ fun searchLibraryEntries(items: List<LibraryEntry>, query: String): List<Library
             entry.manga.author?.contains(needle, ignoreCase = true) == true
     }
 }
+
+/**
+ * Narrows the shelf to one source without touching storage.
+ *
+ * A null [sourceId] means "every source", so clearing the filter is the same
+ * call as never setting it. The comparison is exact: source ids are stable
+ * machine keys, not display names, and a renamed extension must not move titles
+ * into another source's shelf.
+ */
+fun filterLibraryEntriesBySource(
+    items: List<LibraryEntry>,
+    sourceId: String?,
+): List<LibraryEntry> =
+    if (sourceId == null) items else items.filter { it.manga.sourceId == sourceId }

@@ -77,6 +77,7 @@ import app.yomi.data.LibraryFilter
 import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
 import app.yomi.data.filterLibraryEntries
+import app.yomi.data.filterLibraryEntriesBySource
 import app.yomi.data.searchLibraryEntries
 import app.yomi.data.sortLibraryEntries
 import app.yomi.design.YActionButton
@@ -85,7 +86,9 @@ import app.yomi.design.YCover
 import app.yomi.design.YEmptyState
 import app.yomi.design.YIconButton
 import app.yomi.design.YMark
+import app.yomi.design.YProgressBar
 import app.yomi.design.YRadius
+import app.yomi.design.YSectionHeader
 import app.yomi.design.YSpace
 import app.yomi.design.YSize
 import app.yomi.design.YTopBar
@@ -112,6 +115,7 @@ fun LibraryScreen(
     onResume: (Long, String) -> Unit,
     onOpenGuide: (Long, String) -> Unit,
     onBrowse: () -> Unit,
+    onSearchSources: (String) -> Unit,
 ) {
     val entryFlow by Graph.library.observeLibraryEntries().collectAsState(initial = null)
     val entries = entryFlow.orEmpty()
@@ -134,9 +138,25 @@ fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableStateOf(LibraryFilter.All.ordinal) }
     val filter = LibraryFilter.entries[filterIndex.coerceIn(0, LibraryFilter.entries.lastIndex)]
+    var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val visible = remember(entries, sort, query, filter) {
-        searchLibraryEntries(filterLibraryEntries(sortLibraryEntries(entries, sort), filter), query)
+    val sourceOptions = remember(entries) {
+        entries.map { it.manga.sourceId }.distinct()
+            .map { id -> id to (Graph.sources().byId(id)?.name ?: id) }
+            .sortedBy { it.second.lowercase() }
+    }
+    val sourceIds = remember(sourceOptions) { sourceOptions.map { it.first }.toSet() }
+    // A removed extension must not leave the shelf filtered to nothing.
+    val activeSource = sourceFilter?.takeIf { it in sourceIds }
+
+    val visible = remember(entries, sort, query, filter, activeSource) {
+        searchLibraryEntries(
+            filterLibraryEntriesBySource(
+                filterLibraryEntries(sortLibraryEntries(entries, sort), filter),
+                activeSource,
+            ),
+            query,
+        )
     }
 
     fun scan() {
@@ -257,7 +277,7 @@ fun LibraryScreen(
                     count = entries.size,
                     visible = visible.size,
                     query = query,
-                    filtered = filter != LibraryFilter.All,
+                    filtered = filter != LibraryFilter.All || activeSource != null,
                     busy = busy,
                     loading = entryFlow == null,
                 ),
@@ -416,6 +436,40 @@ fun LibraryScreen(
                     }
                 }
             }
+
+            if (sourceOptions.size > 1) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = YSpace.sm),
+                    ) {
+                        item(key = "all-sources") {
+                            FilterChip(
+                                selected = activeSource == null,
+                                onClick = { sourceFilter = null },
+                                label = { Text(stringResource(R.string.library_source_all)) },
+                                modifier = Modifier.testTag("library-source-all"),
+                            )
+                        }
+                        rowItems(sourceOptions, key = { it.first }) { (id, fallback) ->
+                            FilterChip(
+                                selected = activeSource == id,
+                                onClick = { sourceFilter = id },
+                                label = {
+                                    Text(
+                                        text = sourceLabel(id, fallback),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                modifier = Modifier.testTag("library-source-$id"),
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (entryFlow == null) {
@@ -460,7 +514,7 @@ fun LibraryScreen(
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        SectionLabel(
+                        YSectionHeader(
                             title = stringResource(R.string.library_continue_reading),
                             supporting = stringResource(R.string.library_continue_supporting),
                         )
@@ -487,14 +541,16 @@ fun LibraryScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                SectionLabel(
+                // The bar subtitle already carries the total, so the shelf header
+                // only speaks when a query narrowed the result.
+                YSectionHeader(
                     title = stringResource(
                         if (query.isBlank()) R.string.library_your_shelf else R.string.library_search_results,
                     ),
                     supporting = if (query.isNotBlank()) {
                         pluralStringResource(R.plurals.matching_count, visible.size, visible.size)
                     } else {
-                        pluralStringResource(R.plurals.title_count, entries.size, entries.size)
+                        null
                     },
                 )
             }
@@ -525,12 +581,31 @@ fun LibraryScreen(
                             onAction = { filterIndex = LibraryFilter.All.ordinal },
                         )
                     } else {
-                        YEmptyState(
-                            title = stringResource(R.string.library_no_matches_title),
-                            body = stringResource(R.string.library_no_matches_body, query.trim()),
-                            actionLabel = stringResource(R.string.action_clear_search),
-                            onAction = { query = "" },
-                        )
+                        Column {
+                            YEmptyState(
+                                title = stringResource(R.string.library_no_matches_title),
+                                body = stringResource(
+                                    R.string.library_no_matches_body,
+                                    query.trim(),
+                                ),
+                                actionLabel = stringResource(R.string.action_clear_search),
+                                onAction = { query = "" },
+                            )
+                            if (query.isNotBlank()) {
+                                YActionButton(
+                                    label = stringResource(
+                                        R.string.library_search_sources,
+                                        query.trim(),
+                                    ),
+                                    onClick = { onSearchSources(query.trim()) },
+                                    icon = Icons.Rounded.Search,
+                                    style = YActionStyle.Tonal,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = YSpace.gutter),
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -722,28 +797,6 @@ private fun EmptyShelf(
 }
 
 @Composable
-private fun SectionLabel(title: String, supporting: String? = null) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = YSpace.xs, bottom = YSpace.sm),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        if (supporting != null) {
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
 private fun ContinueCard(entry: ContinueEntry, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val page = entry.page.coerceAtLeast(0)
@@ -812,20 +865,7 @@ private fun ContinueCard(entry: ContinueEntry, onClick: () -> Unit) {
             }
             if (!entry.chapterRead && total > 0) {
                 Spacer(Modifier.height(YSpace.xs))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(YRadius.pill))
-                        .background(scheme.outlineVariant),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction)
-                            .height(3.dp)
-                            .background(scheme.primary),
-                    )
-                }
+                YProgressBar(fraction = fraction)
             }
         }
     }

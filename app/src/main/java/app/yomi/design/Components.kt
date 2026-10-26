@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
@@ -317,6 +318,37 @@ fun YEmptyState(
                 )
             }
         }
+    }
+}
+
+/**
+ * Reading progress. One implementation, so a card, a row and a resume tile cannot
+ * disagree about thickness, track colour or what a screen reader announces.
+ * [fraction] is clamped: a chapter that reports 12 of 10 pages is still full.
+ */
+@Composable
+fun YProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    height: Dp = 3.dp,
+) {
+    val value = fraction.coerceIn(0f, 1f)
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val fill = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .progressSemantics(value)
+            .height(height)
+            .clip(RoundedCornerShape(YRadius.pill))
+            .background(track),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(value)
+                .height(height)
+                .background(fill),
+        )
     }
 }
 

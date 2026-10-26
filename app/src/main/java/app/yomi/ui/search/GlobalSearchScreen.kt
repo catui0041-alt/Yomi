@@ -40,9 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.ShelfImporter
+import app.yomi.design.YActionButton
 import app.yomi.design.YBadge
 import app.yomi.design.YEmptyState
 import app.yomi.design.YIconButton
@@ -85,20 +89,30 @@ import kotlinx.coroutines.withContext
 fun GlobalSearchScreen(
     onOpen: (Long) -> Unit,
     onBack: () -> Unit,
+    initialQuery: String = "",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
     val sources = remember { Graph.sources().all() }
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
 
-    var query by rememberSaveable { mutableStateOf("") }
-    var activeQuery by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var activeQuery by rememberSaveable { mutableStateOf(initialQuery.trim()) }
     var request by remember { mutableStateOf(0) }
     var outcomes by remember { mutableStateOf<List<SourceSearchOutcome>?>(null) }
     var searchFailure by remember { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf<String?>(null) }
     var openFailure by remember { mutableStateOf<String?>(null) }
+
+    // A search screen that opens without the keyboard makes the user tap the
+    // field before typing the thing they came to type.
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
 
     // Keyed by the submitted query, so typing never starts a request and a new
     // query cancels the one still running. The retry counter re-runs the same

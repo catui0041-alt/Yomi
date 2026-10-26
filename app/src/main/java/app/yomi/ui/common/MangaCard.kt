@@ -2,7 +2,6 @@ package app.yomi.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
@@ -28,7 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.design.YCover
-import app.yomi.design.YRadius
+import app.yomi.design.YProgressBar
 import app.yomi.design.YSpace
 
 /**
@@ -87,7 +85,7 @@ fun MangaCard(
         }
         if (progressLabel != null) {
             Spacer(Modifier.height(YSpace.xs))
-            MiniProgress(progress)
+            YProgressBar(progress)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = progressLabel,
@@ -158,7 +156,7 @@ fun MangaRow(
             }
             if (progressLabel != null) {
                 Spacer(Modifier.height(YSpace.xs))
-                MiniProgress(progress)
+                YProgressBar(progress)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = progressLabel,
@@ -189,25 +187,6 @@ private fun BoxScope.FavoriteMark(description: String?) {
             contentDescription = description,
             tint = Color(0xFFFF7A8A),
             modifier = Modifier.size(14.dp),
-        )
-    }
-}
-
-@Composable
-private fun MiniProgress(fraction: Float) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .progressSemantics(fraction.coerceIn(0f, 1f))
-            .height(3.dp)
-            .clip(RoundedCornerShape(YRadius.pill))
-            .background(MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .height(3.dp)
-                .background(MaterialTheme.colorScheme.primary),
         )
     }
 }

@@ -11,9 +11,10 @@ class LibrarySortTest {
         lastReadAt: Long = 0L,
         addedAt: Long = 0L,
         favorite: Boolean = false,
+        sourceId: String = "local",
     ) = MangaEntity(
         id = id,
-        sourceId = "local",
+        sourceId = sourceId,
         url = "/$title",
         title = title,
         coverUrl = null,
@@ -149,5 +150,34 @@ class LibrarySortTest {
         )
         assertEquals(2, rows[1].unreadChapters)
         assertEquals(0, rows[2].unreadChapters)
+    }
+
+    @Test
+    fun `a null source keeps every shelf row in order`() {
+        val rows = listOf(
+            LibraryEntry(manga(id = 1, title = "Alpha")),
+            LibraryEntry(manga(id = 2, title = "Beta", sourceId = "mihon:7")),
+        )
+
+        assertEquals(rows, filterLibraryEntriesBySource(rows, null))
+    }
+
+    @Test
+    fun `source filter keeps only exact matches and their order`() {
+        val rows = listOf(
+            LibraryEntry(manga(id = 1, title = "Alpha")),
+            LibraryEntry(manga(id = 2, title = "Beta", sourceId = "mihon:7")),
+            LibraryEntry(manga(id = 3, title = "Gamma", sourceId = "mihon:7")),
+            LibraryEntry(manga(id = 4, title = "Delta", sourceId = "mihon:70")),
+        )
+
+        assertEquals(
+            listOf(2L, 3L),
+            filterLibraryEntriesBySource(rows, "mihon:7").map { it.manga.id },
+        )
+        assertEquals(
+            emptyList<Long>(),
+            filterLibraryEntriesBySource(rows, "missing").map { it.manga.id },
+        )
     }
 }

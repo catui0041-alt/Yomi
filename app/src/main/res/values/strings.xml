@@ -65,6 +65,8 @@
     <string name="library_no_matches_title">No matches</string>
     <string name="library_no_matches_body">No title or author matches “%1$s”.</string>
     <string name="library_filter_all">All</string>
+    <string name="library_source_all">All sources</string>
+    <string name="library_search_sources">Search all sources for “%1$s”</string>
     <string name="library_filter_unread">Unread</string>
     <string name="library_filter_favorites">Favorites</string>
     <string name="library_filter_unread_empty_title">Everything is read</string>
