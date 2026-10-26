@@ -70,6 +70,7 @@ import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.BackupCodec
 import app.yomi.data.BackupStore
+import app.yomi.data.ChapterEntity
 import app.yomi.data.ContinueEntry
 import app.yomi.data.ImportReport
 import app.yomi.data.LibraryEntry
@@ -78,8 +79,10 @@ import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
 import app.yomi.data.filterLibraryEntries
 import app.yomi.data.filterLibraryEntriesBySource
+import app.yomi.data.newChapterUrls
 import app.yomi.data.searchLibraryEntries
 import app.yomi.data.sortLibraryEntries
+import app.yomi.source.SManga
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
 import app.yomi.design.YCover
@@ -96,6 +99,7 @@ import app.yomi.ui.common.MangaCard
 import app.yomi.ui.common.MangaRow
 import app.yomi.ui.common.openGuide
 import app.yomi.ui.common.sourceLabel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,6 +134,8 @@ fun LibraryScreen(
     var report by remember { mutableStateOf<ImportReport?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var checkStatus by remember { mutableStateOf<String?>(null) }
     var layout by rememberSaveable { mutableStateOf(LibraryLayout.Grid) }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.Title) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -173,6 +179,79 @@ fun LibraryScreen(
                         it.message ?: context.getString(R.string.error_unknown),
                     )
                 }
+        }
+    }
+
+    // Every title is asked once, in order, and a source that throws does not
+    // stop the rest. The summary says how many were checked and how many failed,
+    // so a half-done check never reads as a clean one.
+    fun checkAll() {
+        if (checking || entries.isEmpty()) return
+        scope.launch {
+            checking = true
+            checkStatus = null
+            val total = entries.size
+            var done = 0
+            var arrived = 0
+            var failed = 0
+            for (entry in entries) {
+                val title = entry.manga
+                checkStatus = context.getString(R.string.library_check_running, done + 1, total)
+                val source = Graph.sources().byId(title.sourceId)
+                if (source == null) {
+                    failed++
+                    done++
+                    continue
+                }
+                try {
+                    val fresh = withContext(Dispatchers.IO) {
+                        source.chapters(
+                            SManga(
+                                url = title.url,
+                                title = title.title,
+                                author = title.author,
+                                description = title.description,
+                                coverUrl = title.coverUrl,
+                            ),
+                        )
+                    }
+                    arrived += newChapterUrls(Graph.library.chapters(title.id), fresh).size
+                    Graph.library.saveChapters(
+                        fresh.map { chapter ->
+                            ChapterEntity(
+                                mangaId = title.id,
+                                url = chapter.url,
+                                name = chapter.name,
+                                number = chapter.number,
+                                uploadedAt = chapter.uploadedAt,
+                            )
+                        },
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    failed++
+                }
+                done++
+            }
+
+            val titlesText = context.resources.getQuantityString(R.plurals.title_count, done, done)
+            val newText = if (arrived == 0) {
+                context.getString(R.string.manga_refresh_none)
+            } else {
+                context.resources.getQuantityString(R.plurals.manga_refresh_new, arrived, arrived)
+            }
+            checkStatus = if (failed == 0) {
+                context.getString(R.string.library_check_done, titlesText, newText)
+            } else {
+                val failedText = context.resources.getQuantityString(
+                    R.plurals.failure_count,
+                    failed,
+                    failed,
+                )
+                context.getString(R.string.library_check_done_failed, titlesText, newText, failedText)
+            }
+            checking = false
         }
     }
 
@@ -350,6 +429,15 @@ fun LibraryScreen(
                             onClick = { menuOpen = true },
                         )
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.library_check_all)) },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                                enabled = !checking && entries.isNotEmpty(),
+                                onClick = {
+                                    menuOpen = false
+                                    checkAll()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.library_choose_folder)) },
                                 leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
@@ -555,9 +643,12 @@ fun LibraryScreen(
                 )
             }
 
-            if (report != null || message != null || backupStatus != null) {
+            if (report != null || message != null || backupStatus != null || checkStatus != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
+                        if (checkStatus != null) {
+                            StatusText(checkStatus.orEmpty(), isError = false)
+                        }
                         if (report != null) {
                             StatusText(reportLabel(report!!), isError = false)
                         }

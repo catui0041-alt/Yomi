@@ -88,6 +88,10 @@
     <string name="library_restore_saved">Restored %1$s · %2$s.</string>
     <string name="library_restore_title_detail">%1$d restored (%2$d new, %3$d updated)</string>
     <string name="library_sort_menu_title">Sort</string>
+    <string name="library_check_all">Check all titles for new chapters</string>
+    <string name="library_check_running">Checking %1$d of %2$d…</string>
+    <string name="library_check_done">%1$s · %2$s</string>
+    <string name="library_check_done_failed">%1$s · %2$s · %3$s</string>
 
     <plurals name="title_count">
         <item quantity="one">%d title</item>
