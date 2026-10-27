@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,6 +52,8 @@ import app.yomi.data.BackupCodec
 import app.yomi.data.AppAppearance
 import app.yomi.data.BackupStore
 import app.yomi.data.StorageTools
+import app.yomi.design.YActionButton
+import app.yomi.design.YActionStyle
 import app.yomi.design.YBadge
 import app.yomi.design.YCard
 import app.yomi.design.YRadius
@@ -74,6 +78,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun MoreScreen(
     onOpenGuide: (Long, String) -> Unit,
+    onOpenDownloads: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -549,6 +554,22 @@ fun MoreScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        item {
+            YSectionHeader(
+                title = stringResource(R.string.more_downloads),
+                supporting = stringResource(R.string.more_downloads_supporting),
+            )
+            YCard {
+                YActionButton(
+                    label = stringResource(R.string.more_downloads_open),
+                    onClick = onOpenDownloads,
+                    icon = Icons.Rounded.Download,
+                    style = YActionStyle.Tonal,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

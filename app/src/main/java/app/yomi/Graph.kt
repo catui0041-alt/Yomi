@@ -12,6 +12,7 @@ import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.download.DownloadCoordinator
 import app.yomi.download.DownloadEngine
+import app.yomi.download.DownloadManager
 import app.yomi.download.FileChapterStorage
 import app.yomi.download.HttpPageFetcher
 import app.yomi.source.Source
@@ -43,6 +44,7 @@ object Graph {
     private var extensionManager: ExtensionManager? = null
     private var chapterStorage: FileChapterStorage? = null
     private var downloadCoordinator: DownloadCoordinator? = null
+    private var downloadManager: DownloadManager? = null
 
     val library: LibraryRepository
         get() {
@@ -119,6 +121,21 @@ object Graph {
                     storage = downloads,
                 ),
             ).also { downloadCoordinator = it }
+        }
+
+    /**
+     * One queue for the whole app, created on first use and never rebuilt:
+     * a second manager would run a second set of jobs against the same folder.
+     */
+    val downloaderQueue: DownloadManager
+        get() {
+            val existing = downloadManager
+            if (existing != null) return existing
+            val files = requireNotNull(chapterStorage) { "Graph not initialised" }
+            return DownloadManager(
+                downloader = downloader,
+                queueFile = File(files.rootDirectory(), "queue.txt"),
+            ).also { downloadManager = it }
         }
 
     val readerSettings: ReaderSettingsStore

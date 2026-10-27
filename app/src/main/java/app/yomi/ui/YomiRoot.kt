@@ -29,6 +29,7 @@ import app.yomi.design.YSpace
 import app.yomi.design.YomiSplash
 import app.yomi.design.splashHold
 import app.yomi.ui.browse.BrowseScreen
+import app.yomi.ui.downloads.DownloadsScreen
 import app.yomi.ui.history.HistoryScreen
 import app.yomi.ui.library.LibraryScreen
 import app.yomi.ui.manga.MangaScreen
@@ -56,6 +57,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var chapterUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceId by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var showDownloads by rememberSaveable { mutableStateOf(false) }
     // Carried into GlobalSearchScreen so "search every source" opens on the
     // query the reader already typed, instead of an empty field.
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -85,12 +87,13 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         mangaId = null
     }
 
-    BackHandler(enabled = mangaId != null || sourceId != null || searching) {
+    BackHandler(enabled = mangaId != null || sourceId != null || searching || showDownloads) {
         when {
             chapterUrl != null -> chapterUrl = null
             mangaId != null -> mangaId = null
             sourceId != null -> sourceId = null
-            else -> searching = false
+            searching -> searching = false
+            else -> showDownloads = false
         }
     }
 
@@ -122,6 +125,8 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                     onOpen = openManga,
                     onBack = { sourceId = null },
                 )
+
+                showDownloads -> DownloadsScreen(onBack = { showDownloads = false })
 
                 searching -> GlobalSearchScreen(
                     initialQuery = searchQuery,
@@ -169,6 +174,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                                     tab = 0
                                     resume(id, url)
                                 },
+                                onOpenDownloads = { showDownloads = true },
                             )
                         }
 

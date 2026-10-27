@@ -190,6 +190,7 @@
     <string name="manga_download_complete">Downloaded</string>
     <string name="manga_download_failed">Download failed: %1$s</string>
     <string name="manga_download_no_space">Not enough free space</string>
+    <string name="manga_download_unread">Download unread chapters</string>
 
     <plurals name="manga_refresh_new">
         <item quantity="one">%1$d new chapter</item>
@@ -285,6 +286,25 @@
     <string name="more_export_backup">Export backup</string>
     <string name="more_restore_backup">Restore backup</string>
     <string name="more_working">Working…</string>
+    <string name="more_downloads">Downloads</string>
+    <string name="more_downloads_supporting">What is on this device, and how to free it</string>
+    <string name="more_downloads_open">Open downloads</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_subtitle">%1$s stored · %2$s free</string>
+    <string name="downloads_back">Back</string>
+    <string name="downloads_active">Downloading</string>
+    <string name="downloads_waiting">Waiting</string>
+    <string name="downloads_waiting_count">%1$d in the queue</string>
+    <string name="downloads_progress">Page %1$d of %2$d</string>
+    <string name="downloads_starting">Starting…</string>
+    <string name="downloads_cancel">Cancel download</string>
+    <string name="downloads_failed">Failed</string>
+    <string name="downloads_failed_supporting">Pages already stored are kept; asking again continues from them</string>
+    <string name="downloads_clear_failures">Clear the list</string>
+    <string name="downloads_empty_title">Nothing downloaded yet</string>
+    <string name="downloads_empty_body">Open a title and choose “Download chapter” from a chapter’s menu.</string>
+    <string name="downloads_remove">Remove download</string>
+    <string name="downloads_chapter_detail">%1$d pages · %2$s</string>
     <string name="more_storage">Storage</string>
     <string name="more_storage_supporting">Where this device keeps its shelf</string>
     <string name="more_storage_private">App-private. No storage permission is requested, and no file leaves the device except a backup you export yourself.</string>

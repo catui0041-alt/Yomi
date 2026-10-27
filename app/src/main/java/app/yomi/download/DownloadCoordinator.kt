@@ -4,6 +4,7 @@ import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.source.SChapter
 import app.yomi.source.SourceRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,9 +20,9 @@ import kotlinx.coroutines.withContext
 class DownloadCoordinator(
     private val sources: () -> SourceRegistry,
     private val engine: DownloadEngine,
-) {
+) : ChapterDownloader {
 
-    suspend fun download(
+    override suspend fun download(
         manga: MangaEntity,
         chapter: ChapterEntity,
         onProgress: (stored: Int, total: Int) -> Unit = { _, _ -> },
@@ -40,7 +41,7 @@ class DownloadCoordinator(
                     ),
                 )
             }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
             return DownloadResult.Partial(0, 0, error.message ?: "page list failed")

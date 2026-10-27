@@ -19,6 +19,9 @@ class FileChapterStorage(private val root: File) : ChapterStorage {
 
     override fun freeBytes(): Long = root.usableSpace
 
+    /** The folder downloads live in; the queue file sits beside it. */
+    fun rootDirectory(): File = root
+
     override suspend fun storedPages(
         mangaId: Long,
         chapterUrl: String,
@@ -45,10 +48,44 @@ class FileChapterStorage(private val root: File) : ChapterStorage {
     }
 
     override suspend fun markTotal(mangaId: Long, chapterUrl: String, total: Int) {
-        val marker = markerFile(mangaId, chapterUrl)
-        marker.parentFile?.mkdirs()
-        marker.writeText(total.toString())
+        val directory = chapterDirectory(mangaId, chapterUrl)
+        directory.mkdirs()
+        markerFile(mangaId, chapterUrl).writeText(total.toString())
+        // The URL is stored, not only hashed into the directory name: it is the
+        // only way back from a folder on disk to a chapter in the library, and
+        // the downloads screen needs that direction.
+        File(directory, "url").writeText(chapterUrl)
     }
+
+    /** One finished chapter on disk, as the downloads screen needs to show it. */
+    data class StoredChapter(
+        val chapterUrl: String,
+        val pages: Int,
+        val bytes: Long,
+    )
+
+    /** Every complete chapter for a title, newest folder last. */
+    fun downloadedChapters(mangaId: Long): List<StoredChapter> {
+        val directory = File(root, mangaId.toString())
+        val folders = directory.listFiles() ?: return emptyList()
+        return folders.mapNotNull { folder ->
+            if (!folder.isDirectory) return@mapNotNull null
+            val url = File(folder, "url").takeIf { it.isFile }?.readText()?.trim()
+            val pages = File(folder, "total").takeIf { it.isFile }
+                ?.readText()?.trim()?.toIntOrNull()
+            if (url.isNullOrEmpty() || pages == null || pages <= 0) return@mapNotNull null
+            if (File(folder, (pages - 1).toString()).length() <= 0L) return@mapNotNull null
+            StoredChapter(
+                chapterUrl = url,
+                pages = pages,
+                bytes = folder.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L,
+            )
+        }
+    }
+
+    /** Titles that have anything downloaded, so the screen does not list the shelf. */
+    fun downloadedMangaIds(): List<Long> =
+        root.listFiles()?.filter { it.isDirectory }?.mapNotNull { it.name.toLongOrNull() } ?: emptyList()
 
     /**
      * Page locations when the chapter is complete, or null when it is not.

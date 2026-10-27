@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -60,7 +61,8 @@ import app.yomi.R
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import app.yomi.data.filterChapters
-import app.yomi.download.DownloadResult
+import app.yomi.download.NO_SPACE_REASON
+import app.yomi.download.downloadKey
 import app.yomi.data.newChapterUrls
 import app.yomi.data.resumeChapter
 import app.yomi.source.SManga
@@ -105,10 +107,9 @@ fun MangaScreen(
     var favorite by remember { mutableStateOf(false) }
     // Download state is kept outside the database on purpose: the files are the
     // truth, and this is only a view of them that is refreshed when they change.
-    var downloadTick by remember { mutableStateOf(0) }
+    val queue by Graph.downloaderQueue.state.collectAsState()
+    var storedReload by remember { mutableStateOf(0) }
     var downloadedUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var activeDownloads by remember { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
-    var downloadFailures by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var chapterQuery by rememberSaveable { mutableStateOf("") }
     val visibleChapters = remember(chapters, chapterQuery) {
@@ -125,7 +126,7 @@ fun MangaScreen(
 
     // Listing the downloaded chapters touches the disk, so it happens off the
     // main thread and only when the chapter list or the answers change.
-    LaunchedEffect(mangaId, chapters, downloadTick) {
+    LaunchedEffect(mangaId, chapters, queue.isIdle, storedReload) {
         downloadedUrls = if (chapters.isEmpty()) {
             emptySet()
         } else {
@@ -135,35 +136,23 @@ fun MangaScreen(
         }
     }
 
+    // Queueing never blocks the screen: the manager runs the work and the row
+    // reads its progress back from the shared queue state.
     fun startDownload(chapter: ChapterEntity) {
         val title = manga ?: return
-        if (activeDownloads.containsKey(chapter.url)) return
-        scope.launch {
-            downloadFailures = downloadFailures - chapter.url
-            activeDownloads = activeDownloads + (chapter.url to (0 to 0))
-            val result = Graph.downloader.download(title, chapter) { stored, total ->
-                activeDownloads = activeDownloads + (chapter.url to (stored to total))
-            }
-            activeDownloads = activeDownloads - chapter.url
-            when (result) {
-                is DownloadResult.Stored -> downloadTick++
-                is DownloadResult.Partial -> {
-                    downloadFailures = downloadFailures + (chapter.url to result.reason)
-                }
+        Graph.downloaderQueue.enqueue(title, listOf(chapter))
+    }
 
-                is DownloadResult.NoSpace -> {
-                    downloadFailures = downloadFailures +
-                        (chapter.url to context.getString(R.string.manga_download_no_space))
-                }
-            }
-        }
+    fun startUnreadDownloads() {
+        val title = manga ?: return
+        Graph.downloaderQueue.enqueue(title, chapters.filter { !it.read })
     }
 
     fun removeDownload(chapter: ChapterEntity) {
+        Graph.downloaderQueue.cancel(mangaId, chapter.url)
         scope.launch {
             withContext(Dispatchers.IO) { Graph.downloads.remove(mangaId, chapter.url) }
-            downloadFailures = downloadFailures - chapter.url
-            downloadTick++
+            storedReload++
         }
     }
 
@@ -418,6 +407,12 @@ fun MangaScreen(
                         },
                     )
                     YIconButton(
+                        icon = Icons.Rounded.Download,
+                        label = stringResource(R.string.manga_download_unread),
+                        enabled = chapters.any { !it.read },
+                        onClick = { startUnreadDownloads() },
+                    )
+                    YIconButton(
                         icon = Icons.Rounded.DoneAll,
                         label = stringResource(R.string.manga_mark_all_read),
                         enabled = chapters.any { !it.read },
@@ -473,12 +468,13 @@ fun MangaScreen(
             }
 
             items(visibleChapters, key = { it.url }) { chapter ->
+                val key = downloadKey(mangaId, chapter.url)
                 ChapterRow(
                     chapter = chapter,
                     current = chapter.url == resume?.url && !chapter.read,
-                    downloading = activeDownloads[chapter.url],
+                    downloading = queue.active[key]?.let { queue.progress[key] ?: (0 to 0) },
                     downloaded = chapter.url in downloadedUrls,
-                    downloadFailure = downloadFailures[chapter.url],
+                    downloadFailure = queue.failures[key],
                     onClick = { onOpenChapter(chapter.url) },
                     onSetRead = { read ->
                         scope.launch {
@@ -570,6 +566,13 @@ private fun ChapterRow(
                         },
                     )
                 }
+                val failureText = downloadFailure?.let { reason ->
+                    if (reason == NO_SPACE_REASON) {
+                        stringResource(R.string.manga_download_no_space)
+                    } else {
+                        reason
+                    }
+                }
                 val downloadLabel = when {
                     downloading != null -> stringResource(
                         R.string.manga_download_progress,
@@ -577,9 +580,9 @@ private fun ChapterRow(
                         downloading.second,
                     )
 
-                    downloadFailure != null -> stringResource(
+                    failureText != null -> stringResource(
                         R.string.manga_download_failed,
-                        downloadFailure,
+                        failureText,
                     )
 
                     downloaded -> stringResource(R.string.manga_download_complete)
