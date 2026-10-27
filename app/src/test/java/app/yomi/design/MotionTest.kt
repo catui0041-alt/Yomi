@@ -1,6 +1,7 @@
 package app.yomi.design
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -46,16 +47,18 @@ class MotionTest {
     fun `no token is above the ceiling on its own`() {
         val tokens = listOf(YMotion.quick, YMotion.standard, YMotion.deliberate)
         tokens.forEach { base ->
-            assertEquals(base, scaledMillis(base, 1f))
-            assert(scaledMillis(base, 1f) <= YMotion.ceiling) {
-                "token $base exceeds the ${YMotion.ceiling}ms ceiling"
-            }
+            val scaled = scaledMillis(base, 1f)
+            assertEquals(base, scaled)
+            assertTrue(
+                "token $base exceeds the ${YMotion.ceiling}ms ceiling",
+                scaled <= YMotion.ceiling,
+            )
         }
     }
 
     @Test
     fun `press scale is a visible shrink but never a collapse`() {
-        assert(YMotion.pressScale < 1f) { "press scale must shrink" }
-        assert(YMotion.pressScale > 0.9f) { "press scale must stay subtle" }
+        assertTrue("press scale must shrink", YMotion.pressScale < 1f)
+        assertTrue("press scale must stay subtle", YMotion.pressScale > 0.9f)
     }
 }

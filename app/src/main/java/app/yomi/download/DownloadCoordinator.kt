@@ -25,7 +25,9 @@ class DownloadCoordinator(
     override suspend fun download(
         manga: MangaEntity,
         chapter: ChapterEntity,
-        onProgress: (stored: Int, total: Int) -> Unit = { _, _ -> },
+        // No default here: Kotlin forbids an override from re-declaring one, and
+        // every caller reaches this through ChapterDownloader anyway.
+        onProgress: (stored: Int, total: Int) -> Unit,
     ): DownloadResult {
         val source = sources().byId(manga.sourceId)
             ?: return DownloadResult.Partial(0, 0, "source not installed: ${manga.sourceId}")
