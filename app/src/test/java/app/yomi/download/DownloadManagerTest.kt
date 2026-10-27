@@ -3,10 +3,12 @@ package app.yomi.download
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -44,7 +46,10 @@ class DownloadManagerTest {
         private val gate: CompletableDeferred<Unit>? = null,
         private val result: DownloadResult = DownloadResult.Stored(1),
     ) : ChapterDownloader {
-        val started = mutableListOf<String>()
+        // Written by the manager's dispatcher, read by the test thread. A plain
+        // list makes that a data race; this one is a List, so assertEquals still
+        // compares elements the way the assertions below expect.
+        val started: MutableList<String> = CopyOnWriteArrayList()
 
         override suspend fun download(
             manga: MangaEntity,
@@ -55,6 +60,19 @@ class DownloadManagerTest {
             gate?.await()
             return result
         }
+    }
+
+    /**
+     * pump() publishes `active` and only then launches the coroutine that reaches
+     * the source, so "the queue says it is running" and "the source was asked" are
+     * two different instants. Any assertion about what the source saw waits here,
+     * on the source's own record, instead of on the queue's word.
+     *
+     * Bounded by a timeout rather than unbounded polling: a manager that never
+     * starts the work fails the test instead of hanging it.
+     */
+    private suspend fun Recorder.awaitStarted(count: Int) = withTimeout(5_000) {
+        while (started.size < count) delay(10)
     }
 
     private fun manager(downloader: ChapterDownloader, file: File) = DownloadManager(
@@ -87,9 +105,15 @@ class DownloadManagerTest {
         val queue = manager(recorder, File(temporary.root, "queue.txt"))
 
         queue.enqueue(manga, chapters(4))
-        withTimeout(5_000) { queue.state.first { it.active.size == DownloadBudget.CONCURRENCY } }
+        // Waiting for the queue to say "two running" is waiting for the state
+        // published *before* the coroutines reach the source; asserting on
+        // `started` right then loses the race on a loaded runner.
+        recorder.awaitStarted(DownloadBudget.CONCURRENCY)
 
         assertEquals(DownloadBudget.CONCURRENCY, recorder.started.size)
+        // The gate keeps them running, so started == budget implies active ==
+        // budget (budget caps it) and pending == the rest.
+        assertEquals(DownloadBudget.CONCURRENCY, queue.state.value.active.size)
         assertEquals(2, queue.state.value.pending.size)
 
         gate.complete(Unit)
@@ -150,6 +174,7 @@ class DownloadManagerTest {
         val queue = manager(recorder, file)
 
         withTimeout(5_000) { queue.state.first { it.active.isNotEmpty() } }
+        recorder.awaitStarted(1)
         assertEquals(listOf("/chapter/9"), recorder.started)
         assertEquals(
             "Chapter 9",
