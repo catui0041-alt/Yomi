@@ -25,6 +25,9 @@ object YSpace {
 
     /** Clearance so the floating navigation never covers the last row. */
     val pageBottom = 136.dp
+
+    /** How far a pushed screen rises on entry. Small on purpose: 8dp, not a slide. */
+    val enterOffset = 8.dp
 }
 
 object YRadius {
@@ -48,6 +51,12 @@ object YMotion {
     const val quick = 150
     const val standard = 240
     const val deliberate = 360
+
+    /** How much a held card shrinks. Visible, never a bounce. */
+    const val pressScale = 0.98f
+
+    /** Hard ceiling for any duration, even one scaled up by a system preference. */
+    const val ceiling = 400
 }
 
 /**

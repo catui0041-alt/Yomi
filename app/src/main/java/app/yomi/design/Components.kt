@@ -1,10 +1,10 @@
 package app.yomi.design
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,7 +77,7 @@ fun YCard(
             .clip(shape)
             .background(scheme.surfaceVariant)
             .border(1.dp, scheme.outlineVariant, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.yPressable(onClick = onClick) else Modifier)
             .padding(YSpace.lg),
         content = content,
     )
@@ -177,7 +177,7 @@ fun YIconButton(
         modifier = modifier
             .size(YSize.touchTarget)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .yPressable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -308,7 +308,7 @@ fun YEmptyState(
                     .defaultMinSize(minHeight = YSize.touchTarget)
                     .clip(RoundedCornerShape(YRadius.pill))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                    .clickable(role = Role.Button, onClick = onAction)
+                    .yPressable(onClick = onAction)
                     .padding(horizontal = YSpace.lg, vertical = YSpace.sm),
             ) {
                 Text(
@@ -332,13 +332,20 @@ fun YProgressBar(
     modifier: Modifier = Modifier,
     height: Dp = 3.dp,
 ) {
-    val value = fraction.coerceIn(0f, 1f)
+    val target = fraction.coerceIn(0f, 1f)
+    // A download climbing 3% at a time should glide, not step. Linear: an eased
+    // progress bar lies about how fast the work is actually going.
+    val value by animateFloatAsState(
+        targetValue = target,
+        animationSpec = tween(yMillis(YMotion.standard), easing = LinearEasing),
+        label = "yomi-progress",
+    )
     val track = MaterialTheme.colorScheme.outlineVariant
     val fill = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .progressSemantics(value)
+            .progressSemantics(target)
             .height(height)
             .clip(RoundedCornerShape(YRadius.pill))
             .background(track),

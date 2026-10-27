@@ -1,7 +1,6 @@
 package app.yomi.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.yomi.design.YCover
 import app.yomi.design.YProgressBar
 import app.yomi.design.YSpace
+import app.yomi.design.yPressable
 
 /**
  * Cover, title, source, and a progress line. The same card serves the library
@@ -50,7 +50,7 @@ fun MangaCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .yPressable(onClick = onClick),
     ) {
         Box {
             YCover(url = coverUrl, contentDescription = title)
@@ -114,7 +114,7 @@ fun MangaRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .yPressable(onClick = onClick)
             .padding(vertical = YSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

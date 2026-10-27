@@ -10,13 +10,17 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
 import app.yomi.data.AppAppearance
+import app.yomi.design.LocalMotionScale
 import app.yomi.design.YomiTheme
+import app.yomi.design.systemMotionScale
 import app.yomi.ui.YomiRoot
 
 class MainActivity : ComponentActivity() {
@@ -35,12 +39,17 @@ class MainActivity : ComponentActivity() {
                 AppAppearance.Light -> false
                 AppAppearance.System -> isSystemInDarkTheme()
             }
-            YomiTheme(darkTheme = darkTheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize().testTag("app-surface"),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    YomiRoot(darkTheme = darkTheme, onSystemBarTheme = ::updateSystemBars)
+            // One read of the system animation preference, provided to every
+            // animated component. Zero means the app does not animate at all.
+            val motionScale = remember { systemMotionScale(this) }
+            CompositionLocalProvider(LocalMotionScale provides motionScale) {
+                YomiTheme(darkTheme = darkTheme) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize().testTag("app-surface"),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        YomiRoot(darkTheme = darkTheme, onSystemBarTheme = ::updateSystemBars)
+                    }
                 }
             }
         }
