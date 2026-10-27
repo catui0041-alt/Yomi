@@ -104,6 +104,7 @@ fun MangaRow(
     title: String,
     coverUrl: String?,
     source: String,
+    modifier: Modifier = Modifier,
     supporting: String? = null,
     progressLabel: String? = null,
     progress: Float = 0f,
@@ -112,7 +113,7 @@ fun MangaRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .yPressable(onClick = onClick)
             .padding(vertical = YSpace.sm),

@@ -701,7 +701,15 @@ fun LibraryScreen(
                 }
             } else {
                 items(visible, key = { it.manga.id }) { entry ->
-                    ShelfItem(entry = entry, layout = layout, onClick = { onOpen(entry.manga.id) })
+                    ShelfItem(
+                        entry = entry,
+                        layout = layout,
+                        // Toggling grid↔list moves the cards, it does not rebuild
+                        // them: the lazy grid animates the placement instead of
+                        // snapping. One system animation, no stagger per row.
+                        modifier = Modifier.animateItem(),
+                        onClick = { onOpen(entry.manga.id) },
+                    )
                 }
             }
         }
@@ -712,6 +720,7 @@ fun LibraryScreen(
 private fun ShelfItem(
     entry: LibraryEntry,
     layout: LibraryLayout,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val source = sourceLabel(
@@ -734,6 +743,7 @@ private fun ShelfItem(
 
     if (layout == LibraryLayout.Grid) {
         MangaCard(
+            modifier = modifier,
             title = entry.manga.title,
             coverUrl = entry.manga.coverUrl,
             source = source,
@@ -746,6 +756,7 @@ private fun ShelfItem(
         )
     } else {
         MangaRow(
+            modifier = modifier,
             title = entry.manga.title,
             coverUrl = entry.manga.coverUrl,
             source = source,
