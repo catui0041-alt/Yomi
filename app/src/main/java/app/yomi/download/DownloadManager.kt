@@ -3,6 +3,7 @@ package app.yomi.download
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -79,7 +81,11 @@ class DownloadManager(
     private val _state = MutableStateFlow(DownloadQueueState(pending = loadQueue()))
     val state: StateFlow<DownloadQueueState> = _state.asStateFlow()
 
-    private val jobs = mutableMapOf<String, Job>()
+    /** Written from the caller's thread and from every running download. */
+    private val jobs = ConcurrentHashMap<String, Job>()
+
+    /** Serialises queue-file writes so a slow writer cannot resurrect old work. */
+    private val queueLock = Any()
 
     init {
         pump()
@@ -87,69 +93,87 @@ class DownloadManager(
 
     fun enqueue(manga: MangaEntity, chapters: List<ChapterEntity>) {
         if (chapters.isEmpty()) return
-        val current = _state.value
-        val known = buildSet {
-            addAll(current.pending.map { downloadKey(it.mangaId, it.chapterUrl) })
-            addAll(current.active.keys)
-        }
-        val fresh = chapters
-            .filter { downloadKey(manga.id, it.url) !in known }
-            .map { chapter ->
-                QueuedChapter(
-                    mangaId = manga.id,
-                    sourceId = manga.sourceId,
-                    chapterUrl = chapter.url,
-                    mangaTitle = manga.title,
-                    chapterName = chapter.name,
-                )
+        var added = false
+        update { current ->
+            val known = buildSet {
+                addAll(current.pending.map { downloadKey(it.mangaId, it.chapterUrl) })
+                addAll(current.active.keys)
             }
-        if (fresh.isEmpty()) return
-        update(current.copy(pending = current.pending + fresh))
-        pump()
+            val fresh = chapters
+                .filter { downloadKey(manga.id, it.url) !in known }
+                .map { chapter ->
+                    QueuedChapter(
+                        mangaId = manga.id,
+                        sourceId = manga.sourceId,
+                        chapterUrl = chapter.url,
+                        mangaTitle = manga.title,
+                        chapterName = chapter.name,
+                    )
+                }
+            if (fresh.isEmpty()) {
+                current
+            } else {
+                added = true
+                current.copy(pending = current.pending + fresh)
+            }
+        }
+        if (added) pump()
     }
 
     /** Stops a chapter: queued ones leave the queue, running ones are cancelled. */
     fun cancel(mangaId: Long, chapterUrl: String) {
         val key = downloadKey(mangaId, chapterUrl)
         jobs.remove(key)?.cancel()
-        val current = _state.value
-        update(
+        update { current ->
             current.copy(
                 pending = current.pending.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key },
                 active = current.active - key,
                 progress = current.progress - key,
                 failures = current.failures - key,
-            ),
-        )
+            )
+        }
+        // A cancelled runner frees a slot; fill it instead of waiting for the
+        // next user action to wake the queue.
+        pump()
     }
 
     fun clearFailures() {
-        update(_state.value.copy(failures = emptyMap()))
+        update { it.copy(failures = emptyMap()) }
     }
 
     private fun pump() {
-        val current = _state.value
-        val running = current.active.values.map {
-            DownloadTask(it.mangaId, it.chapterUrl, DownloadState.Running)
-        }
-        val waiting = current.pending.map {
-            DownloadTask(it.mangaId, it.chapterUrl, DownloadState.Queued)
-        }
-        val startable = nextDownloads(running + waiting, DownloadBudget.CONCURRENCY)
-
-        for (task in startable) {
-            val entry = current.pending.firstOrNull {
-                it.mangaId == task.mangaId && it.chapterUrl == task.chapterUrl
-            } ?: continue
+        while (true) {
+            val current = _state.value
+            val running = current.active.values.map {
+                DownloadTask(it.mangaId, it.chapterUrl, DownloadState.Running)
+            }
+            val waiting = current.pending.map {
+                DownloadTask(it.mangaId, it.chapterUrl, DownloadState.Queued)
+            }
+            val entry = nextDownloads(running + waiting, DownloadBudget.CONCURRENCY)
+                .firstNotNullOfOrNull { task ->
+                    current.pending.firstOrNull {
+                        it.mangaId == task.mangaId && it.chapterUrl == task.chapterUrl
+                    }
+                } ?: return
             val key = downloadKey(entry.mangaId, entry.chapterUrl)
-            val latest = _state.value
-            update(
-                latest.copy(
-                    pending = latest.pending.filterNot { it == entry },
-                    active = latest.active + (key to entry),
-                    progress = latest.progress + (key to (0 to 0)),
-                ),
-            )
+            var claimed = false
+            // Claim and publish in one atomic turn. Two runners that finish at
+            // the same moment must not both start the same waiting chapter, and
+            // neither may remove the other's active entry.
+            update { latest ->
+                if (latest.pending.none { it == entry } || key in latest.active) {
+                    latest
+                } else {
+                    claimed = true
+                    latest.copy(
+                        pending = latest.pending - entry,
+                        active = latest.active + (key to entry),
+                        progress = latest.progress + (key to (0 to 0)),
+                    )
+                }
+            }
+            if (!claimed) continue
             jobs[key] = scope.launch { run(entry, key) }
         }
     }
@@ -175,8 +199,9 @@ class DownloadManager(
 
         val result = try {
             downloader.download(manga, chapter) { stored, total ->
-                val latest = _state.value
-                update(latest.copy(progress = latest.progress + (key to (stored to total))))
+                update { latest ->
+                    latest.copy(progress = latest.progress + (key to (stored to total)))
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -184,32 +209,38 @@ class DownloadManager(
             DownloadResult.Partial(0, 0, error.message ?: "download failed")
         }
 
-        val latest = _state.value
         val reason = when (result) {
             is DownloadResult.Partial -> result.reason
             is DownloadResult.NoSpace -> NO_SPACE_REASON
             is DownloadResult.Stored -> null
         }
-        val failures = if (reason == null) {
-            latest.failures - key
-        } else {
-            latest.failures + (key to reason)
-        }
-        update(
+        // Computed from the latest state inside the update, not from a snapshot:
+        // another chapter finishing concurrently would otherwise be restored to
+        // active by this write and the queue would never look idle again.
+        update { latest ->
+            val failures = if (reason == null) {
+                latest.failures - key
+            } else {
+                latest.failures + (key to reason)
+            }
             latest.copy(
                 active = latest.active - key,
                 progress = latest.progress - key,
                 failures = failures,
-            ),
-        )
+            )
+        }
         jobs.remove(key)
         pump()
     }
 
-    private fun update(next: DownloadQueueState) {
-        val previous = _state.value
-        _state.value = next
-        if (next.pending != previous.pending) saveQueue(next.pending)
+    private fun update(transform: (DownloadQueueState) -> DownloadQueueState) {
+        var pendingChanged = false
+        _state.update { current ->
+            val next = transform(current)
+            if (next.pending != current.pending) pendingChanged = true
+            next
+        }
+        if (pendingChanged) saveQueue()
     }
 
     /**
@@ -232,7 +263,10 @@ class DownloadManager(
         }
     }
 
-    private fun saveQueue(pending: List<QueuedChapter>) {
+    private fun saveQueue() = synchronized(queueLock) {
+        // Read under the lock: the last writer then persists the last state
+        // instead of an older pending list it captured before a newer change.
+        val pending = _state.value.pending
         runCatching {
             queueFile.parentFile?.mkdirs()
             queueFile.writeText(
