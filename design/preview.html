@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yomi — الهيكل الخارجي</title>
+<style>
+  /* ---- tokens: copied from app/src/main/java/app/yomi/design ---- */
+  :root{
+    --ink:#0B0C0F;
+    --raised:#101319;
+    --container:#161A22;
+    --line:#2A2F3A;
+    --line-soft:#232833;
+    --paper:#E9EAEE;
+    --muted:#A7ABB7;
+    --ember:#FF7A45;
+    --ember-deep:#C2410C;
+
+    --r-control:14px;
+    --r-card:20px;
+    --r-sheet:28px;
+    --r-pill:100px;
+
+    --s-hair:2px; --s-xs:4px; --s-sm:8px; --s-md:12px;
+    --s-lg:16px; --s-xl:24px; --s-xxl:32px;
+    --s-gutter:20px; --s-section:28px;
+
+    --topbar:60px; --bottombar:64px; --touch:48px;
+
+    --font: system-ui, -apple-system, "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", Roboto, sans-serif;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:#07080A;
+    color:var(--paper);
+    font-family:var(--font);
+    line-height:1.6;
+    padding:var(--s-xl) var(--s-md) 96px;
+  }
+
+  /* ---------- board chrome ---------- */
+  .board-head{max-width:1180px;margin:0 auto var(--s-xxl)}
+  .mark{
+    display:flex;align-items:center;gap:10px;
+    font-size:13px;letter-spacing:.16em;color:var(--muted);
+    text-transform:uppercase;
+  }
+  .mark b{
+    color:var(--ember);font-weight:700;letter-spacing:0;
+    font-size:15px;text-transform:none;
+  }
+  .board-head h1{
+    margin:var(--s-md) 0 var(--s-sm);
+    font-size:clamp(26px,6vw,40px);
+    line-height:1.15;font-weight:700;letter-spacing:-.5px;
+  }
+  .board-head p{margin:0;color:var(--muted);max-width:62ch;font-size:15px}
+  .rule{height:1px;background:var(--line);margin:var(--s-xl) 0;border:0}
+
+  h2.sec{
+    max-width:1180px;margin:var(--s-xxl) auto var(--s-lg);
+    font-size:13px;font-weight:600;letter-spacing:.14em;
+    color:var(--muted);text-transform:uppercase;
+    display:flex;align-items:center;gap:12px;
+  }
+  h2.sec span{color:var(--paper);letter-spacing:0;text-transform:none;font-size:16px}
+  h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  .grid{
+    max-width:1180px;margin:0 auto;
+    display:grid;gap:var(--s-xl);
+    grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+    align-items:start;
+  }
+  .grid.wide{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+
+  figure{margin:0}
+  figcaption{
+    margin-top:var(--s-md);
+    display:flex;flex-direction:column;gap:2px;
+  }
+  figcaption b{font-size:14px;font-weight:600}
+  figcaption span{font-size:12px;color:var(--muted);line-height:1.5}
+
+  /* ---------- phone shell ---------- */
+  .phone{
+    position:relative;
+    background:var(--ink);
+    border:1px solid var(--line);
+    border-radius:var(--r-sheet);
+    overflow:hidden;
+    aspect-ratio:9/18.5;
+    display:flex;flex-direction:column;
+    box-shadow:0 24px 48px -24px #000;
+  }
+  .statusbar{
+    height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:0 var(--s-lg);font-size:10px;color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .statusbar .dots{display:flex;gap:3px}
+  .statusbar .dots i{width:4px;height:4px;border-radius:50%;background:var(--muted);display:block;opacity:.7}
+
+  .topbar{
+    height:var(--topbar);flex:none;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 var(--s-gutter);
+  }
+  .topbar h3{margin:0;font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.3px}
+  .topbar .actions{display:flex;gap:var(--s-xs)}
+  .iconbtn{
+    width:36px;height:36px;border-radius:50%;
+    display:grid;place-items:center;
+    color:var(--paper);background:transparent;border:0;
+  }
+  .iconbtn.ghost{background:var(--container);border:1px solid var(--line)}
+  .iconbtn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+  .body{
+    flex:1;min-height:0;overflow:hidden;
+    padding:0 var(--s-gutter);
+    display:flex;flex-direction:column;gap:var(--s-lg);
+  }
+  .scroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s-lg)}
+
+  /* floating nav */
+  .dock{
+    position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(var(--s-xs) + 10px);
+    height:var(--bottombar);
+    background:rgba(22,26,34,.94);
+    border:1px solid var(--line);
+    border-radius:var(--r-pill);
+    display:flex;align-items:center;gap:2px;
+    padding:0 6px;
+    backdrop-filter:blur(16px);
+    box-shadow:0 12px 28px -12px #000;
+  }
+  .dock a{
+    height:52px;min-width:58px;padding:0 12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border-radius:var(--r-pill);text-decoration:none;
+    color:var(--muted);font-size:10px;font-weight:500;
+  }
+  .dock a svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .dock a.on{background:#2A1A12;color:var(--ember)}
+  .dock a.on svg{stroke:var(--ember)}
+
+  /* ---------- content bits ---------- */
+  .kicker{
+    font-size:11px;font-weight:600;letter-spacing:.1em;
+    color:var(--muted);text-transform:uppercase;
+  }
+  .sechead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .sechead b{font-size:15px;font-weight:600}
+  .sechead em{font-style:normal;font-size:11px;color:var(--ember)}
+
+  /* continue reading rail */
+  .rail{display:flex;gap:var(--s-sm);overflow:hidden}
+  .resume{
+    flex:none;width:232px;
+    background:var(--container);
+    border:1px solid var(--line-soft);
+    border-radius:var(--r-card);
+    padding:var(--s-md);
+    display:flex;gap:var(--s-md);align-items:center;
+  }
+  .resume .thumb{
+    width:44px;height:60px;flex:none;border-radius:10px;
+    background:linear-gradient(150deg,#3E4B63,#1B2130);
+    position:relative;overflow:hidden;
+  }
+  .resume .thumb::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(115deg,transparent 0 7px,rgba(255,255,255,.05) 7px 8px);
+  }
+  .resume .meta{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .resume .meta strong{
+    font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .resume .meta small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:3px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--ember);border-radius:2px}
+
+  /* cover grid */
+  .covers{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-sm) var(--s-sm)}
+  .cover{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .art{
+    position:relative;width:100%;aspect-ratio:2/3;border-radius:var(--r-control);
+    overflow:hidden;border:1px solid var(--line-soft);
+    background:linear-gradient(160deg,#2C3547,#151A24);
+  }
+  .art::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(120deg,transparent 0 9px,rgba(255,255,255,.035) 9px 10px);
+  }
+  .art.c2{background:linear-gradient(180deg,#4A3A55,#1A1520)}
+  .art.c3{background:linear-gradient(200deg,#2F4A44,#111A18)}
+  .art.c4{background:linear-gradient(180deg,#54432E,#1C1710)}
+  .art.c5{background:linear-gradient(160deg,#3A3E52,#14161D)}
+  .art.c6{background:linear-gradient(180deg,#4E2E36,#1B1115)}
+  .art .badge{
+    position:absolute;bottom:5px;left:5px;
+    background:rgba(11,12,15,.82);color:var(--paper);
+    font-size:9px;padding:1px 6px;border-radius:var(--r-pill);
+    font-variant-numeric:tabular-nums;z-index:1;
+  }
+  .art .badge.done{background:var(--ember);color:#1B0A04;font-weight:700}
+  .cover strong{
+    font-size:11px;font-weight:600;line-height:1.35;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .cover small{
+    font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  /* list rows */
+  .rows{display:flex;flex-direction:column;gap:var(--s-sm)}
+  .row{
+    display:flex;gap:var(--s-md);align-items:center;
+    background:var(--container);border:1px solid var(--line-soft);
+    border-radius:var(--r-card);padding:var(--s-sm);
+  }
+  .row .art{width:44px;height:60px;aspect-ratio:auto;flex:none;border-radius:10px}
+  .row .txt{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+  .row .txt b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .txt span{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* settings rows */
+  .setting{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 0;border-bottom:1px solid var(--line-soft);
+  }
+  .setting:last-child{border-bottom:0}
+  .setting .l{display:flex;align-items:center;gap:12px;min-width:0}
+  .setting .l svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .setting b{font-size:13px;font-weight:500}
+  .setting small{display:block;font-size:10.5px;color:var(--muted)}
+  .setting .chev{color:var(--line);font-size:16px}
+
+  /* chips */
+  .chips{display:flex;gap:var(--s-sm);overflow:hidden}
+  .chip{
+    font-size:11.5px;padding:6px 13px;border-radius:var(--r-pill);
+    border:1px solid var(--line);color:var(--muted);white-space:nowrap;
+  }
+  .chip.on{background:var(--ember);border-color:var(--ember);color:#1B0A04;font-weight:600}
+
+  /* search field */
+  .field{
+    display:flex;align-items:center;gap:10px;
+    height:44px;padding:0 var(--s-lg);
+    background:var(--container);border:1px solid var(--line);
+    border-radius:var(--r-pill);color:var(--muted);font-size:12.5px;
+  }
+  .field svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+
+  /* ---------- title screen ---------- */
+  .hero{
+    position:relative;height:196px;flex:none;
+    display:flex;align-items:flex-end;gap:var(--s-md);
+    padding:var(--s-gutter);
+    background:linear-gradient(180deg,#20283A 0%,#131720 55%,var(--ink) 100%);
+  }
+  .hero .poster{
+    width:84px;height:120px;border-radius:var(--r-control);
+    background:linear-gradient(160deg,#3E4B63,#161B26);
+    border:1px solid var(--line);flex:none;
+  }
+  .hero .h-txt{display:flex;flex-direction:column;gap:3px;min-width:0;padding-bottom:4px}
+  .hero .h-txt b{font-size:17px;font-weight:700;line-height:1.25}
+  .hero .h-txt span{font-size:11px;color:var(--muted)}
+  .hero .back{position:absolute;top:14px;right:var(--s-gutter)}
+
+  .btnrow{display:flex;gap:var(--s-sm)}
+  .btn{
+    flex:1;height:44px;border-radius:var(--r-control);
+    display:grid;place-items:center;font-size:12.5px;font-weight:600;
+    background:var(--container);border:1px solid var(--line);color:var(--paper);
+  }
+  .btn.primary{background:var(--ember);border-color:var(--ember);color:#1B0A04}
+
+  .chapter{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 0;border-bottom:1px solid var(--line-soft);
+  }
+  .chapter b{font-size:12.5px;font-weight:500}
+  .chapter small{font-size:10px;color:var(--muted);display:block}
+  .chapter .dot{width:6px;height:6px;border-radius:50%;background:var(--ember);flex:none}
+  .chapter.read b{color:var(--muted);font-weight:400}
+  .chapter.read .dot{background:transparent;border:1px solid var(--line)}
+
+  /* ---------- reader ---------- */
+  .reader{background:#000}
+  .page{
+    position:absolute;inset:0;
+    background:
+      repeating-linear-gradient(0deg,#0E0E10 0 3px,#131316 3px 6px);
+    display:grid;place-items:center;
+  }
+  .page .sheet{
+    width:64%;height:78%;
+    background:linear-gradient(175deg,#D9DBE2,#B9BCC7);
+    border-radius:2px;position:relative;overflow:hidden;
+  }
+  .page .sheet::after{
+    content:"";position:absolute;inset:10px;
+    border:1px dashed rgba(0,0,0,.13);border-radius:2px;
+  }
+  .r-top{
+    position:absolute;top:0;right:0;left:0;height:52px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 var(--s-md);
+    background:linear-gradient(180deg,rgba(0,0,0,.86),transparent);
+    font-size:11.5px;color:#DCDDE2;
+  }
+  .r-bot{
+    position:absolute;bottom:0;right:0;left:0;height:64px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 var(--s-lg);
+    background:linear-gradient(0deg,rgba(0,0,0,.86),transparent);
+    font-size:11px;color:#DCDDE2;
+  }
+  .pager{
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);
+    border-radius:var(--r-pill);padding:4px 11px;
+    font-variant-numeric:tabular-nums;font-size:10.5px;
+  }
+
+  /* ---------- anatomy overlay ---------- */
+  .anatomy{position:relative}
+  .callout{
+    position:absolute;font-size:10px;color:var(--ember);
+    background:rgba(255,122,69,.1);border:1px solid rgba(255,122,69,.34);
+    border-radius:6px;padding:1px 6px;white-space:nowrap;z-index:3;
+    font-variant-numeric:tabular-nums;
+  }
+  .guide{position:absolute;inset:0;pointer-events:none;z-index:2}
+  .guide i{position:absolute;display:block;background:rgba(255,122,69,.5)}
+
+  /* ---------- token legend ---------- */
+  .tokens{
+    max-width:1180px;margin:0 auto;display:grid;gap:var(--s-xl);
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  }
+  .card{
+    background:var(--raised);border:1px solid var(--line);
+    border-radius:var(--r-card);padding:var(--s-lg);
+  }
+  .card h4{margin:0 0 var(--s-md);font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;font-weight:600}
+  .swatches{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sw{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted)}
+  .sw i{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);flex:none;display:block}
+  .sw code{color:var(--paper);font-size:10px;font-family:ui-monospace,monospace}
+
+  .list{display:flex;flex-direction:column;gap:7px;font-size:11.5px;color:var(--muted)}
+  .list div{display:flex;justify-content:space-between;gap:10px}
+  .list b{color:var(--paper);font-weight:500;font-family:ui-monospace,monospace;font-size:11px}
+
+  .note{
+    max-width:1180px;margin:var(--s-xxl) auto 0;
+    border:1px solid var(--line);border-radius:var(--r-card);
+    padding:var(--s-lg);
+    background:var(--raised);
+    font-size:13px;color:var(--muted);
+  }
+  .note b{color:var(--paper)}
+  .note ul{margin:var(--s-sm) 0 0;padding-inline-start:18px}
+  .note li{margin-bottom:6px}
+  .tag{
+    display:inline-block;font-size:9.5px;font-weight:700;
+    padding:1px 6px;border-radius:var(--r-pill);
+    background:rgba(255,122,69,.14);color:var(--ember);
+    border:1px solid rgba(255,122,69,.3);
+    vertical-align:middle;margin-inline-start:6px;
+  }
+</style>
+</head>
+<body>
+
+<header class="board-head">
+  <div class="mark"><b>يامي</b> · لوحة التصميم · 0.7.0</div>
+  <h1>الهيكل الخارجي</h1>
+  <p>
+    هذا هو الغلاف الذي يحيط كل شاشة: شريط علوي ٦٠dp، جسم بحشو ٢٠dp، وشريط تنقّل
+    عائم ٦٤dp لا يتحرك من مكانه أبدًا. الأرقام هنا منقولة حرفيًا من
+    <code>design/Tokens.kt</code>، لا من تقدير بصري.
+  </p>
+</header>
+
+<h2 class="sec"><span>١ — تشريح الغلاف</span> ما يتكرر في كل شاشة</h2>
+<div class="grid">
+  <figure>
+    <div class="phone anatomy">
+      <div class="guide">
+        <i style="top:26px;left:0;right:0;height:1px"></i>
+        <i style="top:86px;left:0;right:0;height:1px"></i>
+      </div>
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar">
+        <h3>المكتبة</h3>
+        <div class="actions">
+          <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></svg></button>
+          <button class="iconbtn ghost"><svg viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg></button>
+        </div>
+      </div>
+      <div class="body">
+        <div class="sechead"><b>متابعة القراءة</b><em>٣ عناوين</em></div>
+        <div class="rail">
+          <div class="resume">
+            <div class="thumb"></div>
+            <div class="meta">
+              <strong>ظل الساكورا</strong>
+              <small>الفصل ٤٢ · صفحة ١١ من ٢٠</small>
+              <div class="bar"><i style="width:55%"></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="sechead"><b>الرفّ</b><em>١٢٤</em></div>
+        <div class="covers">
+          <div class="cover"><div class="art"><span class="badge">١١/٢٠</span></div><strong>ظل الساكورا</strong><small>محلي</small></div>
+          <div class="cover"><div class="art c2"><span class="badge done">مقروء</span></div><strong>ليلة الحبر</strong><small>مصدر · مانجا</small></div>
+          <div class="cover"><div class="art c3"><span class="badge">٣/٤٠</span></div><strong>حديقة المساء</strong><small>محلي</small></div>
+          <div class="cover"><div class="art c4"></div><strong>طريق الملح</strong><small>مصدر · مانهوا</small></div>
+          <div class="cover"><div class="art c5"><span class="badge">٧/٧</span></div><strong>المقهى الأخير</strong><small>محلي</small></div>
+          <div class="cover"><div class="art c6"></div><strong>مدينة بلا مطر</strong><small>دليل Yomi</small></div>
+        </div>
+      </div>
+      <div class="callout" style="top:96px;left:10px">topBar · ٦٠dp</div>
+      <div class="callout" style="top:130px;right:10px">gutter · ٢٠dp</div>
+      <div class="callout" style="top:calc(100% - 118px);right:10px">pageBottom · ١٣٦dp</div>
+      <nav class="dock">
+        <a class="on" href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>المكتبة</a>
+        <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5.3-5.3 2.2 2.2-5.3z"/></svg>تصفّح</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>السجل</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg>المزيد</a>
+      </nav>
+    </div>
+    <figcaption>
+      <b>الغلاف الموحّد</b>
+      <span>أربع طبقات فقط: الحالة › الشريط › الجسم › الشريط العائم. لا درج جانبي، ولا شريط سفلي ملتصق بالحافة.</span>
+    </figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <span class="kicker">المكتبة</span>
+          <h3 style="font-size:26px">رفّك</h3>
+        </div>
+        <div class="actions">
+          <button class="iconbtn ghost"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg></button>
+        </div>
+      </div>
+      <div class="body">
+        <div class="field">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          ابحث في مكتبتك…
+        </div>
+        <div class="chips">
+          <span class="chip on">الكل</span>
+          <span class="chip">غير المقروء</span>
+          <span class="chip">المفضلة</span>
+          <span class="chip">آخر قراءة</span>
+        </div>
+        <div class="sechead"><b>الرفّ</b><em>١٢٤</em></div>
+        <div class="covers">
+          <div class="cover"><div class="art"><span class="badge">١١/٢٠</span></div><strong>ظل الساكورا</strong><small>محلي</small></div>
+          <div class="cover"><div class="art c2"><span class="badge done">مقروء</span></div><strong>ليلة الحبر</strong><small>مصدر · مانجا</small></div>
+          <div class="cover"><div class="art c3"><span class="badge">٣/٤٠</span></div><strong>حديقة المساء</strong><small>محلي</small></div>
+        </div>
+      </div>
+      <nav class="dock">
+        <a class="on" href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>المكتبة</a>
+        <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5.3-5.3 2.2 2.2-5.3z"/></svg>تصفّح</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>السجل</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg>المزيد</a>
+      </nav>
+    </div>
+    <figcaption>
+      <b>المكتبة — بحث وفلتر</b>
+      <span>حقل بحث بشكل حبّة، ثم شرائح فلتر أفقية. الفلتر يبقى ظاهرًا بعد التفعيل لأنه يطبع الحالة، لا يخفيها.</span>
+    </figcaption>
+  </figure>
+</div>
+
+<h2 class="sec"><span>٢ — التبويبات الأربعة</span> نفس الغلاف، جسم مختلف</h2>
+<div class="grid">
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar"><h3 style="font-size:22px">تصفّح</h3>
+        <div class="actions"><button class="iconbtn ghost"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button></div>
+      </div>
+      <div class="body">
+        <div class="scroll">
+          <div class="sechead"><b>مصادرك</b><em>٣ متاحة</em></div>
+          <div class="rows">
+            <div class="row"><div class="art"></div><div class="txt"><b>Webtoons</b><span>إضافة مثبّتة · مانهوا</span></div></div>
+            <div class="row"><div class="art c3"></div><div class="txt"><b>Comic Fury</b><span>إضافة مثبّتة · مانجا</span></div></div>
+          </div>
+          <div class="sechead"><b>مدمج</b></div>
+          <div class="rows">
+            <div class="row"><div class="art c6"></div><div class="txt"><b>دليل Yomi</b><span>١٢ صفحة · بلا اتصال</span></div></div>
+          </div>
+        </div>
+      </div>
+      <nav class="dock">
+        <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>المكتبة</a>
+        <a class="on" href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5.3-5.3 2.2 2.2-5.3z"/></svg>تصفّح</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>السجل</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg>المزيد</a>
+      </nav>
+    </div>
+    <figcaption><b>تصفّح</b><span>قائمة المصادر. لا شبكة مطلوبة لرسمها؛ ما لم يُفعّل يظهر كغياب لا كصفّر.</span></figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar"><h3 style="font-size:22px">السجل</h3>
+        <div class="actions"><button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M4 12h16M6 18h12"/></svg></button></div>
+      </div>
+      <div class="body">
+        <div class="scroll">
+          <div class="sechead"><b>اليوم</b><em>٣</em></div>
+          <div class="rows">
+            <div class="row"><div class="art"></div><div class="txt"><b>ظل الساكورا</b><span>الفصل ٤٢ · صفحة ١١/٢٠</span><div class="bar" style="width:70%"><i style="width:55%"></i></div></div></div>
+            <div class="row"><div class="art c2"></div><div class="txt"><b>ليلة الحبر</b><span>الفصل ٨ · مكتمل</span><div class="bar" style="width:70%"><i style="width:100%"></i></div></div></div>
+          </div>
+          <div class="sechead"><b>أمس</b><em>١</em></div>
+          <div class="rows">
+            <div class="row"><div class="art c3"></div><div class="txt"><b>حديقة المساء</b><span>الفصل ٣ · صفحة ٤/٤٠</span><div class="bar" style="width:70%"><i style="width:10%"></i></div></div></div>
+          </div>
+        </div>
+      </div>
+      <nav class="dock">
+        <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>المكتبة</a>
+        <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5.3-5.3 2.2 2.2-5.3z"/></svg>تصفّح</a>
+        <a class="on" href="#"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>السجل</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg>المزيد</a>
+      </nav>
+    </div>
+    <figcaption><b>السجل</b><span>مجمّع باليوم، وكل صفّ يعيد آخر فصل مفتوح لا آخر فصل في القائمة.</span></figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar"><h3 style="font-size:22px">المزيد</h3></div>
+      <div class="body">
+        <div class="scroll">
+          <div class="sechead"><b>المظهر</b></div>
+          <div class="setting">
+            <div class="l"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>
+              <div><b>السمة</b><small>داكن · فاتح · حسب النظام</small></div></div>
+            <span class="chev">‹</span>
+          </div>
+          <div class="sechead"><b>القراءة</b></div>
+          <div class="setting">
+            <div class="l"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg>
+              <div><b>اتجاه الفصول</b><small>يمين ← يسار</small></div></div>
+            <span class="chev">‹</span>
+          </div>
+          <div class="setting">
+            <div class="l"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+              <div><b>التنزيلات</b><small>طابور · مساحة · مسح تلقائي</small></div></div>
+            <span class="chev">‹</span>
+          </div>
+          <div class="sechead"><b>البيانات</b></div>
+          <div class="setting">
+            <div class="l"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M12 3v9h9"/></svg>
+              <div><b>نسخة احتياطية</b><small>آخر نسخة: أمس</small></div></div>
+            <span class="chev">‹</span>
+          </div>
+        </div>
+      </div>
+      <nav class="dock">
+        <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>المكتبة</a>
+        <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5.3-5.3 2.2 2.2-5.3z"/></svg>تصفّح</a>
+        <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>السجل</a>
+        <a class="on" href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg>المزيد</a>
+      </nav>
+    </div>
+    <figcaption><b>المزيد</b><span>أقسام لا قائمة مسطّحة. كل صفّ يحمل عنوانًا ووصفًا؛ الصفّ الذي لا يفعل شيئًا لا يُرسم.</span></figcaption>
+  </figure>
+</div>
+
+<h2 class="sec"><span>٣ — الطبقات المدفوعة</span> ما يظهر فوق التبويبات</h2>
+<div class="grid wide">
+
+  <figure>
+    <div class="phone">
+      <div class="hero">
+        <button class="iconbtn back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="poster"></div>
+        <div class="h-txt">
+          <b>ظل الساكورا</b>
+          <span>ميكو أوغاوا · مستمر</span>
+          <span style="color:var(--ember)">٣٢ فصلًا · تقدمك ٥٥٪</span>
+        </div>
+      </div>
+      <div class="body" style="gap:var(--s-md)">
+        <div class="btnrow">
+          <div class="btn primary">متابعة الفصل ٤٢</div>
+          <div class="btn" style="flex:0 0 88px">حفظ</div>
+        </div>
+        <div class="chips">
+          <span class="chip on">الأحدث</span><span class="chip">الأقدم</span>
+          <span class="chip">غير المقروء</span>
+        </div>
+        <div class="scroll">
+          <div class="chapter"><div><b>الفصل ٤٢</b><small>١١ من ٢٠ · لم يكتمل</small></div><span class="dot"></span></div>
+          <div class="chapter read"><div><b>الفصل ٤١</b><small>مقروء · أمس</small></div><span class="dot"></span></div>
+          <div class="chapter read"><div><b>الفصل ٤٠</b><small>مقروء · قبل يومين</small></div><span class="dot"></span></div>
+          <div class="chapter"><div><b>الفصل ٣٩</b><small>٢٤ صفحة</small></div><span class="dot"></span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>شاشة العنوان</b><span>الغلاف هو الرأس نفسه، بتدرّج ينتهي إلى لون الخلفية — لا بطاقة عائمة فوق صورة.</span></figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar"><h3 style="font-size:22px">بحث شامل</h3></div>
+      <div class="body">
+        <div class="field" style="border-color:var(--ember);color:var(--paper)">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          ساكورا<span style="margin-inline-start:auto;color:var(--ember)">٣</span>
+        </div>
+        <div class="chips"><span class="chip on">الكل</span><span class="chip">Webtoons</span><span class="chip">Comic Fury</span></div>
+        <div class="scroll">
+          <div class="rows">
+            <div class="row"><div class="art"></div><div class="txt"><b>ظل الساكورا</b><span>Webtoons · ٣٢ فصلًا</span></div></div>
+            <div class="row"><div class="art c2"></div><div class="txt"><b>ساكورا والصيف</b><span>Comic Fury · ٨ فصول</span></div></div>
+            <div class="row"><div class="art c3"></div><div class="txt"><b>حبر الساكورا</b><span>Webtoons · ١٢ فصلًا</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>البحث الشامل</b><span>نتائج مجمّعة بالمصدر، مع عدّاد لكل مصدر. البحث عن مصدر واحد يبقى داخل شاشة المصدر.</span></figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>٩:٤١</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="topbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h3 style="font-size:18px">التنزيلات</h3>
+        </div>
+        <em style="font-style:normal;font-size:11px;color:var(--muted)">٢ نشطة</em>
+      </div>
+      <div class="body">
+        <div class="scroll">
+          <div class="sechead"><b>جارٍ الآن</b><em>٢</em></div>
+          <div class="rows">
+            <div class="row"><div class="art"></div><div class="txt">
+              <b>ظل الساكورا</b><span>الفصل ٤٢ · ١١/٢٠</span>
+              <div class="bar" style="width:100%"><i style="width:55%"></i></div>
+            </div></div>
+            <div class="row"><div class="art c2"></div><div class="txt">
+              <b>ليلة الحبر</b><span>الفصل ٨ · ٣/١٢</span>
+              <div class="bar" style="width:100%"><i style="width:25%"></i></div>
+            </div></div>
+          </div>
+          <div class="sechead"><b>في الانتظار</b><em>٤</em></div>
+          <div class="rows">
+            <div class="row"><div class="art c3"></div><div class="txt"><b>حديقة المساء</b><span>الفصل ٣ · في الطابور</span></div></div>
+          </div>
+          <div class="sechead"><b>فشل</b><em style="color:#FF9A90">١</em></div>
+          <div class="rows">
+            <div class="row" style="border-color:#4A2320"><div class="art c6"></div><div class="txt"><b>مدينة بلا مطر</b><span style="color:#FF9A90">لا مساحة كافية · أعد المحاولة</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>التنزيلات</b><span>ثلاث حالات مسماة: جارٍ، في الانتظار، فشل — ولكل فشل سببه لا «خطأ» مجرّدة.</span></figcaption>
+  </figure>
+</div>
+
+<h2 class="sec"><span>٤ — القارئ</span> الشاشة التي لا غلاف حولها</h2>
+<div class="grid">
+  <figure>
+    <div class="phone reader">
+      <div class="page"><div class="sheet"></div></div>
+      <div class="r-top">
+        <span style="opacity:.85">ظل الساكورا · ٤٢</span>
+        <span style="opacity:.85">✕</span>
+      </div>
+      <div class="r-bot">
+        <span>‹ السابق</span>
+        <span class="pager">١١ / ٢٠</span>
+        <span>التالي ›</span>
+      </div>
+    </div>
+    <figcaption>
+      <b>القارئ — الأدوات ظاهرة</b>
+      <span>شريطان يتلاشيان في التدرّج، بينهما الصفحة كاملة. الضغط في الوسط يخفيهما، والحواف تقلب الصفحة.</span>
+    </figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone reader">
+      <div class="page"><div class="sheet" style="width:74%;height:84%"></div></div>
+      <div class="pager" style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6)">١١ / ٢٠</div>
+    </div>
+    <figcaption>
+      <b>القارئ — الأدوات مخفية</b>
+      <span>لا شيء سوى الصفحة وعدّاد صغير. هذا هو الوضع الافتراضي الذي يعود تلقائيًا.</span>
+    </figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="page"><div class="sheet" style="filter:brightness(.55)"></div></div>
+      <div style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div>
+      <div style="position:absolute;left:0;right:0;bottom:0;background:var(--raised);border-top:1px solid var(--line);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:var(--s-lg) var(--s-gutter) var(--s-xl)">
+        <div style="width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto var(--s-md)"></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px">
+          <b style="font-weight:600">الفصول</b><span style="color:var(--muted)">٣٢</span>
+        </div>
+        <div style="max-height:190px;overflow:hidden">
+          <div class="chapter" style="padding:10px 0"><div><b>الفصل ٤٢</b><small>١١/٢٠ · الحالي</small></div><span class="dot"></span></div>
+          <div class="chapter read" style="padding:10px 0"><div><b>الفصل ٤١</b><small>مقروء</small></div><span class="dot"></span></div>
+          <div class="chapter read" style="padding:10px 0"><div><b>الفصل ٤٠</b><small>مقروء</small></div><span class="dot"></span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b>ورقة الفصول</b>
+      <span>تفتح من القارئ بلا خروج منه، بزوايا الورقة ٢٨dp وحدّ علوي واحد بدل الظل.</span>
+    </figcaption>
+  </figure>
+</div>
+
+<h2 class="sec"><span>٥ — المفردات</span> ما يُبنى منه كل ما سبق</h2>
+<div class="tokens">
+  <div class="card">
+    <h4>الحبر</h4>
+    <div class="swatches">
+      <div class="sw"><i style="background:#0B0C0F"></i><code>#0B0C0F</code></div>
+      <div class="sw"><i style="background:#101319"></i><code>#101319</code></div>
+      <div class="sw"><i style="background:#161A22"></i><code>#161A22</code></div>
+      <div class="sw"><i style="background:#2A2F3A"></i><code>#2A2F3A</code></div>
+      <div class="sw"><i style="background:#E9EAEE"></i><code>#E9EAEE</code></div>
+      <div class="sw"><i style="background:#A7ABB7"></i><code>#A7ABB7</code></div>
+      <div class="sw"><i style="background:#FF7A45"></i><code>#FF7A45</code></div>
+      <div class="sw"><i style="background:#C2410C"></i><code>#C2410C</code></div>
+    </div>
+  </div>
+  <div class="card">
+    <h4>المسافات</h4>
+    <div class="list">
+      <div><span>hairline</span><b>2dp</b></div>
+      <div><span>xs · sm · md</span><b>4 · 8 · 12</b></div>
+      <div><span>lg · xl · xxl</span><b>16 · 24 · 32</b></div>
+      <div><span>gutter</span><b>20dp</b></div>
+      <div><span>section</span><b>28dp</b></div>
+      <div><span>pageBottom</span><b>136dp</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h4>الأنصاف</h4>
+    <div class="list">
+      <div><span>control</span><b>14dp</b></div>
+      <div><span>card</span><b>20dp</b></div>
+      <div><span>sheet</span><b>28dp</b></div>
+      <div><span>pill</span><b>100dp</b></div>
+      <div><span>touch target</span><b>48dp</b></div>
+      <div><span>topBar / bottomBar</span><b>60 / 64dp</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h4>الحركة</h4>
+    <div class="list">
+      <div><span>quick</span><b>150ms</b></div>
+      <div><span>standard</span><b>240ms</b></div>
+      <div><span>deliberate</span><b>360ms</b></div>
+      <div><span>ceiling</span><b>400ms</b></div>
+      <div><span>enter offset</span><b>8dp</b></div>
+      <div><span>press scale</span><b>0.98</b></div>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <b>ثلاثة قرارات تحتاج موافقتك قبل أن أكتب الكود:</b>
+  <ul>
+    <li><b>اللون ملك الأغلفة.</b> الهيكل كله رمادي وحبر، والبرتقالي محجوز للإجراء الأساسي والتقدّم. لا لون زخرفي في أي شاشة <span class="tag">قائم</span></li>
+    <li><b>شريط عائم لا ملتصق.</b> شريط التنقّل يبقى حبّة عائمة فوق المحتوى، والمحتوى يمرّ تحته بخلوص ١٣٦dp <span class="tag">قائم</span></li>
+    <li><b>لا عناوين مزدوجة.</b> كل شاشة تحمل عنوانًا واحدًا في الشريط العلوي؛ الشاشة التي تحتاج عنوانًا داخل الجسم فقط (مثل «رفّك») تحذف عنوان الشريط <span class="tag">مقترح</span></li>
+  </ul>
+</div>
+
+</body>
+</html>
