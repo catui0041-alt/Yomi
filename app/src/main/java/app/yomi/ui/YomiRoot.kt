@@ -11,7 +11,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Explore
@@ -260,9 +259,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         // out and back in while the indicator is already animating across it.
         AnimatedVisibility(
             visible = destination is Destination.Tab,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = YSpace.xs),
+            modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(tween(exitMs)),
             exit = fadeOut(tween(exitMs)),
         ) {

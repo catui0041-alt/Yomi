@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -203,23 +204,33 @@ fun YBottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (items.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(YRadius.pill)
+    val safeSelected = selected.coerceIn(items.indices)
     val fraction by animateFloatAsState(
-        targetValue = selected.toFloat(),
+        targetValue = safeSelected.toFloat(),
         animationSpec = tween(YMotion.standard),
         label = "yomi-nav",
     )
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            // Stay centered with a narrow-screen gutter even on a four-item dock.
+            .padding(horizontal = YSpace.gutter)
+            // The dock measures to its content width, like a floating pill,
+            // instead of stretching into a bottom-edge toolbar.
             .navigationBarsPadding()
-            .padding(horizontal = YSpace.gutter, vertical = YSpace.sm),
+            // The only bottom gap: 12dp, matching the board's floating dock.
+            .padding(bottom = YSpace.md),
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
+                // Width follows the destinations (58dp each) plus the dock's
+                // 6dp inner padding on both sides, so it reads as one compact
+                // pill instead of a bar stretched to the screen edges.
+                .width(YSize.bottomBarItem * items.size.toFloat() + 12.dp)
+                .heightIn(min = YSize.bottomBar)
                 .background(scheme.surface.copy(alpha = 0.96f), shape)
                 .border(1.dp, scheme.outlineVariant, shape)
                 .padding(6.dp),
@@ -236,7 +247,7 @@ fun YBottomBar(
             )
             Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
                 items.forEachIndexed { index, item ->
-                    val active = index == selected
+                    val active = index == safeSelected
                     Column(
                         modifier = Modifier
                             .width(itemWidth)

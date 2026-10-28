@@ -42,6 +42,8 @@ object YSize {
     val touchTarget = 48.dp
     val topBar = 60.dp
     val bottomBar = 64.dp
+    /** Width of each destination in the floating navigation dock. */
+    val bottomBarItem = 58.dp
     val coverWidth = 108.dp
     val coverHeight = 156.dp
     val readerBar = 52.dp
