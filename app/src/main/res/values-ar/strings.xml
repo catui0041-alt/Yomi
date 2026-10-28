@@ -75,6 +75,8 @@
     <string name="library_filter_favorites_empty_body">افتح عنوانًا واضغط القلب ليُحفظ هنا منفصلًا عن بقية الرفّ.</string>
     <string name="library_show_all">اعرض كل العناوين</string>
     <string name="library_favorite_desc">مفضّلة</string>
+    <!-- شارة الرفّ: فصول وصلت بعد آخر فتح للعنوان. -->
+    <string name="library_new_badge">جديد</string>
     <string name="library_finished_read_again">انتهى · اقرأه مجددًا</string>
     <string name="library_continue">متابعة</string>
     <string name="library_import_none">لم يُعثر على عناوين في ذلك المجلد.</string>

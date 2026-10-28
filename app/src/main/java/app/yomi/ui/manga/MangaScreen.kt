@@ -122,6 +122,13 @@ fun MangaScreen(
         favorite = manga?.favorite == true
     }
 
+    // Opening a title is what "seen" means. The shelf badge is about chapters
+    // that arrived since the last visit, so it clears here and nowhere else —
+    // a background refresh must not silently mark news as read.
+    LaunchedEffect(mangaId, chapters) {
+        if (chapters.isNotEmpty()) Graph.chapterNews.markSeen(mangaId, chapters)
+    }
+
     val resume = remember(chapters) { resumeChapter(chapters) }
 
     // Listing the downloaded chapters touches the disk, so it happens off the

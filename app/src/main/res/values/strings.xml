@@ -75,6 +75,8 @@
     <string name="library_filter_favorites_empty_body">Open a title and tap the heart to keep it here, apart from the rest of the shelf.</string>
     <string name="library_show_all">Show all titles</string>
     <string name="library_favorite_desc">Favorite</string>
+    <!-- Shelf badge: chapters arrived after the title was last opened. -->
+    <string name="library_new_badge">New</string>
     <string name="library_finished_read_again">Finished · read again</string>
     <string name="library_continue">Continue</string>
     <string name="library_import_none">No titles found in that folder.</string>

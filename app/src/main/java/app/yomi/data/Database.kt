@@ -76,11 +76,13 @@ data class ContinueEntry(
     val chapterRead: Boolean,
 )
 
-/** A library title plus the two counts a shelf card needs to show progress. */
+/** A library title plus the counts a shelf card needs to show progress and news. */
 data class LibraryEntry(
     @Embedded val manga: MangaEntity,
     val totalChapters: Int,
     val readChapters: Int,
+    /** Newest upload date the source reported; 0 when it reports none. */
+    val latestChapterAt: Long = 0L,
 ) {
     /** 0..1, and safely 0 for a title with no chapters. */
     val progress: Float
@@ -103,7 +105,10 @@ interface YomiDao {
 
     @Query(
         "SELECT m.*, COUNT(c.url) AS totalChapters, " +
-            "COALESCE(SUM(CASE WHEN c.read = 1 THEN 1 ELSE 0 END), 0) AS readChapters " +
+            "COALESCE(SUM(CASE WHEN c.read = 1 THEN 1 ELSE 0 END), 0) AS readChapters, " +
+            // A title with no chapters has no MAX, so the badge must read 0
+            // rather than null; the shelf cannot tell no-chapters from unknown.
+            "COALESCE(MAX(c.uploadedAt), 0) AS latestChapterAt " +
             "FROM manga m LEFT JOIN chapter c ON c.mangaId = m.id " +
             "WHERE m.inLibrary = 1 " +
             "GROUP BY m.id " +

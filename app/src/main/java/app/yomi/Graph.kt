@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import app.yomi.data.AppearanceSettingsStore
+import app.yomi.data.ChapterNewsStore
 import app.yomi.data.LibraryRepository
 import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
@@ -38,6 +39,7 @@ object Graph {
     private var localSource: LocalSource? = null
     private var registry: SourceRegistry? = null
     private var readerSettingsStore: ReaderSettingsStore? = null
+    private var chapterNewsStore: ChapterNewsStore? = null
     private var appearanceSettingsStore: AppearanceSettingsStore? = null
     private var shelfLocationStore: ShelfLocation? = null
     private var demoSource: DemoSource? = null
@@ -87,6 +89,7 @@ object Graph {
         // Read before the first frame: a saved RTL chapter must not flash LTR.
         readerSettingsStore = ReaderSettingsStore(appContext)
         appearanceSettingsStore = AppearanceSettingsStore(appContext)
+        chapterNewsStore = ChapterNewsStore(appContext)
     }
 
     fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
@@ -143,6 +146,9 @@ object Graph {
 
     val appearanceSettings: AppearanceSettingsStore
         get() = requireNotNull(appearanceSettingsStore) { "Graph not initialised" }
+
+    val chapterNews: ChapterNewsStore
+        get() = requireNotNull(chapterNewsStore) { "Graph not initialised" }
 
     val shelfLocation: ShelfLocation
         get() = requireNotNull(shelfLocationStore) { "Graph not initialised" }

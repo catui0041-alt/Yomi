@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.design.YCover
 import app.yomi.design.YProgressBar
+import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.yPressable
 
@@ -45,6 +47,8 @@ fun MangaCard(
     progress: Float = 0f,
     favorite: Boolean = false,
     favoriteDescription: String? = null,
+    /** The localized "new chapters" word, or null when there is nothing new. */
+    newBadge: String? = null,
     onClick: () -> Unit,
 ) {
     Column(
@@ -54,6 +58,7 @@ fun MangaCard(
     ) {
         Box {
             YCover(url = coverUrl, contentDescription = title)
+            if (newBadge != null) NewMark(newBadge)
             if (favorite) FavoriteMark(favoriteDescription)
         }
         Spacer(Modifier.height(YSpace.sm))
@@ -110,6 +115,8 @@ fun MangaRow(
     progress: Float = 0f,
     favorite: Boolean = false,
     favoriteDescription: String? = null,
+    /** The localized "new chapters" word, or null when there is nothing new. */
+    newBadge: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -126,6 +133,7 @@ fun MangaRow(
                 modifier = Modifier.width(58.dp),
                 height = 80.dp,
             )
+            if (newBadge != null) NewMark(newBadge)
             if (favorite) FavoriteMark(favoriteDescription)
         }
 
@@ -168,6 +176,29 @@ fun MangaRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * The one element on the shelf allowed to be ember: a title gained chapters since
+ * it was last opened. It sits opposite the heart so the two never overlap.
+ */
+@Composable
+private fun BoxScope.NewMark(label: String) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(6.dp)
+            .clip(RoundedCornerShape(YRadius.pill))
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimary,
+            maxLines = 1,
+        )
     }
 }
 

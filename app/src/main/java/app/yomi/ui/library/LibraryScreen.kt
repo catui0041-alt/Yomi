@@ -79,6 +79,7 @@ import app.yomi.data.LibrarySort
 import app.yomi.data.ShelfImporter
 import app.yomi.data.filterLibraryEntries
 import app.yomi.data.filterLibraryEntriesBySource
+import app.yomi.data.hasNewChapters
 import app.yomi.data.newChapterUrls
 import app.yomi.data.searchLibraryEntries
 import app.yomi.data.sortLibraryEntries
@@ -123,6 +124,9 @@ fun LibraryScreen(
 ) {
     val entryFlow by Graph.library.observeLibraryEntries().collectAsState(initial = null)
     val entries = entryFlow.orEmpty()
+    // A plain map, not a Flow per card: the shelf re-reads one value per title,
+    // and the badge is decoration, so it must never delay the covers.
+    val seenChapters by Graph.chapterNews.seen.collectAsState()
     val continueReading by Graph.library.observeContinue(6).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -704,6 +708,7 @@ fun LibraryScreen(
                     ShelfItem(
                         entry = entry,
                         layout = layout,
+                        seenAt = seenChapters[entry.manga.id] ?: 0L,
                         // Toggling grid↔list moves the cards, it does not rebuild
                         // them: the lazy grid animates the placement instead of
                         // snapping. One system animation, no stagger per row.
@@ -720,6 +725,7 @@ fun LibraryScreen(
 private fun ShelfItem(
     entry: LibraryEntry,
     layout: LibraryLayout,
+    seenAt: Long,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -740,6 +746,19 @@ private fun ShelfItem(
     } else {
         null
     }
+    // Opening the title clears this; until then it says "chapters arrived since
+    // your last visit", which is a different claim from "unread".
+    val newBadge = if (
+        hasNewChapters(
+            latestUpload = entry.latestChapterAt,
+            unreadChapters = entry.unreadChapters,
+            seenAt = seenAt,
+        )
+    ) {
+        stringResource(R.string.library_new_badge)
+    } else {
+        null
+    }
 
     if (layout == LibraryLayout.Grid) {
         MangaCard(
@@ -752,6 +771,7 @@ private fun ShelfItem(
             progress = progress,
             favorite = entry.manga.favorite,
             favoriteDescription = favoriteDescription,
+            newBadge = newBadge,
             onClick = onClick,
         )
     } else {
@@ -765,6 +785,7 @@ private fun ShelfItem(
             progress = progress,
             favorite = entry.manga.favorite,
             favoriteDescription = favoriteDescription,
+            newBadge = newBadge,
             onClick = onClick,
         )
     }
