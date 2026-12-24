@@ -16,15 +16,23 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** A library row plus the chapters that belong to it, as stored in a backup. */
+/** A library row plus the chapters and category names that belong to it. */
 data class BackupTitle(
     val manga: MangaEntity,
     val chapters: List<ChapterEntity>,
+    val categories: List<String> = emptyList(),
+)
+
+/** A category as the backup records it; hidden is a reading preference, kept with it. */
+data class BackupCategory(
+    val name: String,
+    val hidden: Boolean = false,
 )
 
 data class BackupSnapshot(
     val createdAt: Long,
     val titles: List<BackupTitle>,
+    val categories: List<BackupCategory> = emptyList(),
 )
 
 /** What one restore changed. Reported to the user verbatim. */
@@ -33,6 +41,15 @@ data class RestoreReport(
     val added: Int,
     val updated: Int,
     val chapters: Int,
+    val categories: Int = 0,
+)
+
+/** What a restore would do if confirmed, computed without touching the library. */
+data class BackupPreview(
+    val newTitles: Int,
+    val updatedTitles: Int,
+    val chapters: Int,
+    val newCategories: Int,
 )
 
 class BackupException(message: String) : Exception(message)
@@ -51,10 +68,16 @@ class BackupException(message: String) : Exception(message)
  */
 object BackupCodec {
 
-    const val FORMAT = 1
+    /**
+     * Format 2 adds categories and per-title category names. A format-1 file
+     * from an older Yomi is still read; the older reader's fields all survive.
+     */
+    const val FORMAT = 2
+    const val MIN_FORMAT = 1
     const val MAX_BYTES = 32 * 1024 * 1024
     const val MAX_TITLES = 20_000
     const val MAX_CHAPTERS = 200_000
+    const val MAX_CATEGORIES = 500
 
     private const val MAX_SOURCE_ID = 200
     private const val MAX_URL = 4_096
@@ -62,6 +85,8 @@ object BackupCodec {
     private const val MAX_NAME = 1_024
     private const val MAX_DESCRIPTION = 40_000
     private const val MAX_CHAPTERS_PER_TITLE = 20_000
+    private const val MAX_CATEGORY_NAME = 200
+    private const val MAX_CATEGORIES_PER_TITLE = 50
 
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     private val JSON = Json {
@@ -78,10 +103,33 @@ object BackupCodec {
             throw BackupException("The library has more than $MAX_CHAPTERS chapters; the backup format is bounded on purpose.")
         }
 
+        val categoryEntries = LinkedHashMap<String, BackupCategory>()
+        snapshot.categories.forEach { category ->
+            categoryEntries.putIfAbsent(category.name.lowercase(), category)
+        }
+        snapshot.titles.forEach { title ->
+            title.categories.forEach { name ->
+                categoryEntries.putIfAbsent(name.lowercase(), BackupCategory(name))
+            }
+        }
+        if (categoryEntries.size > MAX_CATEGORIES) {
+            throw BackupException("The library has more than $MAX_CATEGORIES categories; the backup format is bounded on purpose.")
+        }
+
         val root = buildJsonObject {
             put("app", JsonPrimitive("Yomi"))
             put("format", JsonPrimitive(FORMAT))
             put("createdAt", JsonPrimitive(snapshot.createdAt))
+            put("categories", buildJsonArray {
+                categoryEntries.values.forEach { category ->
+                    add(
+                        buildJsonObject {
+                            put("name", JsonPrimitive(category.name))
+                            put("hidden", JsonPrimitive(category.hidden))
+                        },
+                    )
+                }
+            })
             put("titles", buildJsonArray {
                 snapshot.titles.forEach { title ->
                     add(
@@ -96,6 +144,9 @@ object BackupCodec {
                             put("favorite", JsonPrimitive(title.manga.favorite))
                             put("lastReadAt", JsonPrimitive(title.manga.lastReadAt))
                             put("addedAt", JsonPrimitive(title.manga.addedAt))
+                            put("categories", buildJsonArray {
+                                title.categories.forEach { name -> add(JsonPrimitive(name)) }
+                            })
                             put("chapters", buildJsonArray {
                                 title.chapters.forEach { chapter ->
                                     add(
@@ -142,8 +193,10 @@ object BackupCodec {
         if (format > FORMAT) {
             throw BackupException("This backup was made by a newer version of Yomi (format $format). Update the app first.")
         }
-        if (format != FORMAT) {
-            throw BackupException("Unsupported backup format $format; this version reads format $FORMAT.")
+        if (format < MIN_FORMAT || format > FORMAT) {
+            throw BackupException(
+                "Unsupported backup format $format; this version reads formats $MIN_FORMAT to $FORMAT.",
+            )
         }
 
         val array = obj["titles"] as? JsonArray
@@ -159,10 +212,22 @@ object BackupCodec {
         if (chapters > MAX_CHAPTERS) {
             throw BackupException("This backup has more than $MAX_CHAPTERS chapters; it will not be loaded.")
         }
+        val titles = dedupe(parsed).map(::withLegacyTimes)
+        val declared = parseCategories(obj["categories"])
+        val referenced = titles.flatMap { it.categories }
+            .distinctBy { it.lowercase() }
+            .map { name ->
+                declared.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: BackupCategory(name)
+            }
+        val categories = (declared + referenced).distinctBy { it.name.lowercase() }
+        if (categories.size > MAX_CATEGORIES) {
+            throw BackupException("This backup has more than $MAX_CATEGORIES categories; it will not be loaded.")
+        }
 
         return BackupSnapshot(
             createdAt = obj["createdAt"]?.asLongOrNull()?.coerceAtLeast(0) ?: 0L,
-            titles = dedupe(parsed).map(::withLegacyTimes),
+            titles = titles,
+            categories = categories,
         )
     }
 
@@ -184,6 +249,45 @@ object BackupCodec {
             byId[next.manga.id] = if (existing == null) next else mergeTitle(existing, next)
         }
         return byId.values.toList().map(::withLegacyTimes)
+    }
+
+    /** Merges the whole snapshot: titles as [merge], categories by name and hidden OR. */
+    fun mergeSnapshots(current: BackupSnapshot, incoming: BackupSnapshot): BackupSnapshot {
+        val categories = LinkedHashMap<String, BackupCategory>()
+        val all = current.categories + incoming.categories +
+            current.titles.flatMap { title -> title.categories.map { BackupCategory(it) } } +
+            incoming.titles.flatMap { title -> title.categories.map { BackupCategory(it) } }
+        all.forEach { category ->
+            val key = category.name.lowercase()
+            val existing = categories[key]
+            categories[key] = if (existing == null) {
+                category
+            } else {
+                existing.copy(hidden = existing.hidden || category.hidden)
+            }
+        }
+        return BackupSnapshot(
+            createdAt = maxOf(current.createdAt, incoming.createdAt),
+            categories = categories.values.toList(),
+            titles = merge(current.titles, incoming.titles),
+        )
+    }
+
+    /** Counts what restoring [incoming] over [current] would add or update, without writing. */
+    fun preview(current: BackupSnapshot, incoming: BackupSnapshot): BackupPreview {
+        val currentIds = current.titles.mapTo(HashSet(current.titles.size)) { it.manga.id }
+        val newTitles = incoming.titles.count { it.manga.id !in currentIds }
+        val known = HashSet<String>()
+        current.categories.forEach { known += it.name.lowercase() }
+        current.titles.forEach { title -> title.categories.forEach { known += it.lowercase() } }
+        val incomingCategories = (incoming.categories.map { it.name } +
+            incoming.titles.flatMap { it.categories }).distinctBy { it.lowercase() }
+        return BackupPreview(
+            newTitles = newTitles,
+            updatedTitles = incoming.titles.size - newTitles,
+            chapters = incoming.titles.sumOf { it.chapters.size },
+            newCategories = incomingCategories.count { it.lowercase() !in known },
+        )
     }
 
     private fun mergeTitle(current: BackupTitle, incoming: BackupTitle): BackupTitle {
@@ -219,7 +323,9 @@ object BackupCodec {
                 )
             }
         }
-        return BackupTitle(manga, chapters.values.toList())
+        val categories = (current.categories + incoming.categories)
+            .distinctBy { it.lowercase() }
+        return BackupTitle(manga, chapters.values.toList(), categories)
     }
 
     private fun earliest(a: Long, b: Long): Long = when {
@@ -279,7 +385,57 @@ object BackupCodec {
             throw BackupException("A title has more than $MAX_CHAPTERS_PER_TITLE chapters; it will not be loaded.")
         }
         val chapters = array.map { parseChapter(manga.id, it) }
-        return BackupTitle(manga, dedupeChapters(chapters))
+        return BackupTitle(manga, dedupeChapters(chapters), parseTitleCategories(obj["categories"]))
+    }
+
+    private fun parseCategories(element: JsonElement?): List<BackupCategory> {
+        if (element == null || element is JsonNull) return emptyList()
+        val array = element as? JsonArray
+            ?: throw BackupException("The categories field must be a list.")
+        if (array.size > MAX_CATEGORIES) {
+            throw BackupException("This backup has more than $MAX_CATEGORIES categories; it will not be loaded.")
+        }
+        val byName = LinkedHashMap<String, BackupCategory>()
+        array.forEach { item ->
+            val obj = item as? JsonObject
+                ?: throw BackupException("A category entry is not an object.")
+            val name = obj.requiredString("name", MAX_CATEGORY_NAME)
+            val category = BackupCategory(name = name, hidden = obj.optionalBoolean("hidden"))
+            val key = name.lowercase()
+            val existing = byName[key]
+            byName[key] = if (existing == null) {
+                category
+            } else {
+                existing.copy(hidden = existing.hidden || category.hidden)
+            }
+        }
+        return byName.values.toList()
+    }
+
+    private fun parseTitleCategories(element: JsonElement?): List<String> {
+        if (element == null || element is JsonNull) return emptyList()
+        val array = element as? JsonArray
+            ?: throw BackupException("The categories field of a title must be a list.")
+        if (array.size > MAX_CATEGORIES_PER_TITLE) {
+            throw BackupException("A title has more than $MAX_CATEGORIES_PER_TITLE categories; it will not be loaded.")
+        }
+        val names = LinkedHashMap<String, String>()
+        array.forEach { item ->
+            val primitive = item as? JsonPrimitive
+                ?: throw BackupException("A title category must be text.")
+            if (!primitive.isString) {
+                throw BackupException("A title category must be text.")
+            }
+            val name = primitive.content.trim()
+            if (name.isEmpty()) {
+                throw BackupException("A title category is empty.")
+            }
+            if (name.length > MAX_CATEGORY_NAME) {
+                throw BackupException("A title category is longer than $MAX_CATEGORY_NAME characters.")
+            }
+            names.putIfAbsent(name.lowercase(), name)
+        }
+        return names.values.toList()
     }
 
     private fun parseChapter(mangaId: Long, element: JsonElement): ChapterEntity {

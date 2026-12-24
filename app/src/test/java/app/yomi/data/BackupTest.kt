@@ -168,9 +168,108 @@ class BackupTest {
     @Test
     fun `a newer format is refused with an explicit message`() {
         val error = assertThrows(BackupException::class.java) {
-            BackupCodec.decode("""{"app":"Yomi","format":2,"titles":[]}""")
+            BackupCodec.decode("""{"app":"Yomi","format":3,"titles":[]}""")
         }
         assertTrue(error.message.orEmpty().contains("newer version"))
+    }
+
+    @Test
+    fun `format two keeps categories, hidden flag and assignments through a round trip`() {
+        val id = mangaId("local", "Alpha")
+        val snapshot = BackupSnapshot(
+            createdAt = 99,
+            categories = listOf(BackupCategory("Reading", hidden = true), BackupCategory("Empty")),
+            titles = listOf(
+                BackupTitle(
+                    manga = MangaEntity(
+                        id = id, sourceId = "local", url = "Alpha", title = "Alpha",
+                        coverUrl = null, author = null, description = null, inLibrary = true,
+                    ),
+                    chapters = listOf(chapter(id, "Alpha/1", page = 2, read = false)),
+                    categories = listOf("Reading", "Favorites"),
+                ),
+            ),
+        )
+
+        val json = BackupCodec.encode(snapshot)
+        val decoded = BackupCodec.decode(json)
+
+        assertTrue(json.contains("\"format\": 2"))
+        assertEquals("Reading", decoded.categories.first { it.name == "Reading" }.name)
+        assertTrue(decoded.categories.first { it.name == "Reading" }.hidden)
+        assertTrue(decoded.categories.any { it.name == "Empty" })
+        assertTrue(decoded.categories.any { it.name == "Favorites" })
+        assertEquals(listOf("Reading", "Favorites"), decoded.titles.single().categories)
+    }
+
+    @Test
+    fun `a format one file without categories still reads`() {
+        val decoded = BackupCodec.decode(
+            """{"app":"Yomi","format":1,"titles":[{"sourceId":"local","url":"Alpha",""" +
+                """"title":"Alpha","inLibrary":true,"chapters":[]}]}""",
+        )
+        assertTrue(decoded.categories.isEmpty())
+        assertTrue(decoded.titles.single().categories.isEmpty())
+        assertEquals("Alpha", decoded.titles.single().manga.title)
+    }
+
+    @Test
+    fun `preview counts new and updated titles, chapters and categories without writing`() {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        val current = BackupSnapshot(createdAt = 1, titles = listOf(titleOf("Alpha", "Reading")))
+        runBlocking {
+            repo.restore(current)
+            val backup = BackupSnapshot(
+                createdAt = 2,
+                categories = listOf(BackupCategory("Reading"), BackupCategory("Later")),
+                titles = listOf(
+                    titleOf("Alpha", "Reading"),
+                    titleOf("Beta", "Later"),
+                ),
+            )
+            val preview = repo.previewRestore(backup)
+            assertEquals(1, preview.newTitles)
+            assertEquals(1, preview.updatedTitles)
+            assertEquals(2, preview.chapters)
+            assertEquals(1, preview.newCategories)
+            assertEquals(1, dao.mangaRows.size)
+        }
+    }
+
+    @Test
+    fun `restoring format two merges categories by name and never removes local assignments`() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        repo.restore(BackupSnapshot(createdAt = 1, titles = listOf(titleOf("Alpha", "Reading"))))
+
+        val report = repo.restore(
+            BackupSnapshot(
+                createdAt = 2,
+                categories = listOf(BackupCategory("Reading", hidden = true), BackupCategory("Later")),
+                titles = listOf(titleOf("Alpha", "Later")),
+            ),
+        )
+
+        assertEquals(1, report.categories)
+        val alpha = dao.mangaRows.values.single()
+        val names = dao.categoryRows.values.associate { it.id to it.name }
+        val assigned = dao.assignmentRows.filter { it.mangaId == alpha.id }
+            .mapNotNull { names[it.categoryId] }.toSet()
+        assertEquals(setOf("Reading", "Later"), assigned)
+        assertTrue(dao.categoryRows.values.first { it.name == "Reading" }.hidden)
+    }
+
+    private fun titleOf(title: String, category: String): BackupTitle {
+        val id = mangaId("local", title)
+        return BackupTitle(
+            manga = MangaEntity(
+                id = id, sourceId = "local", url = title, title = title,
+                coverUrl = null, author = null, description = null, inLibrary = true,
+            ),
+            chapters = listOf(chapter(id, "$title/1", page = 1, read = false)),
+            categories = listOf(category),
+        )
     }
 
     @Test

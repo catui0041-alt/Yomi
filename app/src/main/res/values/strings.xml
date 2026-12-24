@@ -107,6 +107,12 @@
     <string name="library_restore_failed">Restore failed: %1$s</string>
     <string name="library_restore_saved">Restored %1$s · %2$s.</string>
     <string name="library_restore_title_detail">%1$d restored (%2$d new, %3$d updated)</string>
+    <string name="library_restore_preview_title">Restore this backup?</string>
+    <string name="library_restore_preview_titles">%1$d new titles, %2$d updated titles</string>
+    <string name="library_restore_preview_chapters">%1$d chapters in the file</string>
+    <string name="library_restore_preview_categories">%1$d new categories</string>
+    <string name="library_restore_preview_note">Restoring merges with your library: nothing local is removed and progress never goes down. Fields not carried by this backup version are skipped; app settings, downloads and folder permissions are not part of a backup.</string>
+    <string name="library_restore_confirm">Restore</string>
     <string name="library_sort_menu_title">Sort</string>
     <string name="library_check_all">Check all titles for new chapters</string>
     <string name="library_check_running">Checking %1$d of %2$d…</string>

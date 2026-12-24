@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.BackupCodec
+import app.yomi.data.BackupPreview
+import app.yomi.data.BackupSnapshot
 import app.yomi.data.BackupStore
 import app.yomi.data.CategoryEntity
 import app.yomi.data.ContinueEntry
@@ -165,6 +167,7 @@ fun LibraryScreen(
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var manageCategories by remember { mutableStateOf(false) }
     var assignCategories by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<Pair<BackupSnapshot, BackupPreview>?>(null) }
 
     val selectionMode = selection.isNotEmpty()
     val toggleSelection: (Long) -> Unit = { id ->
@@ -313,33 +316,56 @@ fun LibraryScreen(
             backupBusy = true
             backupStatus = null
             scope.launch {
-                val status = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     runCatching {
                         val text = BackupStore(context.contentResolver).read(uri)
                         val backup = BackupCodec.decode(text)
-                        val restored = Graph.library.restore(backup)
-                        val titles = context.getString(
-                            R.string.library_restore_title_detail,
-                            restored.restored,
-                            restored.added,
-                            restored.updated,
-                        )
-                        val chapters = context.resources.getQuantityString(
-                            R.plurals.chapter_count,
-                            restored.chapters,
-                            restored.chapters,
-                        )
-                        context.getString(R.string.library_restore_saved, titles, chapters)
-                    }.getOrElse {
-                        context.getString(
+                        val preview = Graph.library.previewRestore(backup)
+                        backup to preview
+                    }
+                }
+                backupBusy = false
+                result.onSuccess { pendingRestore = it }
+                    .onFailure {
+                        backupStatus = context.getString(
                             R.string.library_restore_failed,
                             it.message ?: context.getString(R.string.error_unknown),
                         )
                     }
-                }
-                backupBusy = false
-                backupStatus = status
             }
+        }
+    }
+
+    fun confirmRestore() {
+        val pending = pendingRestore ?: return
+        pendingRestore = null
+        backupBusy = true
+        backupStatus = null
+        scope.launch {
+            val status = withContext(Dispatchers.IO) {
+                runCatching {
+                    val restored = Graph.library.restore(pending.first)
+                    val titles = context.getString(
+                        R.string.library_restore_title_detail,
+                        restored.restored,
+                        restored.added,
+                        restored.updated,
+                    )
+                    val chapters = context.resources.getQuantityString(
+                        R.plurals.chapter_count,
+                        restored.chapters,
+                        restored.chapters,
+                    )
+                    context.getString(R.string.library_restore_saved, titles, chapters)
+                }.getOrElse {
+                    context.getString(
+                        R.string.library_restore_failed,
+                        it.message ?: context.getString(R.string.error_unknown),
+                    )
+                }
+            }
+            backupBusy = false
+            backupStatus = status
         }
     }
 
@@ -907,6 +933,52 @@ fun LibraryScreen(
             onHidden = { id, hidden -> scope.launch { Graph.library.setCategoryHidden(id, hidden) } },
             onDelete = { id -> scope.launch { Graph.library.deleteCategory(id) } },
             onDismiss = { manageCategories = false },
+        )
+    }
+    val restore = pendingRestore
+    if (restore != null) {
+        val preview = restore.second
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text(stringResource(R.string.library_restore_preview_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.library_restore_preview_titles,
+                            preview.newTitles,
+                            preview.updatedTitles,
+                        ),
+                    )
+                    Spacer(Modifier.height(YSpace.xs))
+                    Text(stringResource(R.string.library_restore_preview_chapters, preview.chapters))
+                    if (preview.newCategories > 0) {
+                        Spacer(Modifier.height(YSpace.xs))
+                        Text(
+                            stringResource(
+                                R.string.library_restore_preview_categories,
+                                preview.newCategories,
+                            ),
+                        )
+                    }
+                    Spacer(Modifier.height(YSpace.sm))
+                    Text(
+                        text = stringResource(R.string.library_restore_preview_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmRestore() }) {
+                    Text(stringResource(R.string.library_restore_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
         )
     }
 }

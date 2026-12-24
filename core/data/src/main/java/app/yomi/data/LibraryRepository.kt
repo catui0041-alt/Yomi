@@ -169,29 +169,71 @@ class LibraryRepository(
     /** Everything needed to rebuild this library on another device. */
     suspend fun snapshot(): BackupSnapshot {
         val chapters = dao.allChapters().groupBy { it.mangaId }
+        val categories = dao.categories()
+        val categoryNames = categories.associate { it.id to it.name }
+        val byManga = dao.assignments()
+            .groupBy({ it.mangaId }, { categoryNames[it.categoryId] })
+            .mapValues { (_, names) -> names.filterNotNull().distinct() }
         return BackupSnapshot(
             createdAt = System.currentTimeMillis(),
+            categories = categories.map { BackupCategory(it.name, it.hidden) },
             titles = dao.allManga().map { manga ->
-                BackupTitle(manga, chapters[manga.id].orEmpty())
+                BackupTitle(manga, chapters[manga.id].orEmpty(), byManga[manga.id].orEmpty())
             },
         )
     }
 
+    /** What [backup] would change if restored now; reads only, never writes. */
+    suspend fun previewRestore(backup: BackupSnapshot): BackupPreview =
+        BackupCodec.preview(snapshot(), backup)
+
     /**
      * Restores a backup by merging it with what is here. See [BackupCodec.merge]
-     * for the rules; the important one is that nothing local is deleted.
+     * and [BackupCodec.mergeSnapshots] for the rules; nothing local is deleted,
+     * progress never goes down, and categories are matched by name.
      */
     suspend fun restore(backup: BackupSnapshot): RestoreReport {
         val current = snapshot()
-        val merged = BackupCodec.merge(current.titles, backup.titles)
+        val merged = BackupCodec.mergeSnapshots(current, backup)
         val incomingIds = backup.titles.map { it.manga.id }.toSet()
-        val toWrite = merged.filter { it.manga.id in incomingIds }
+        val toWrite = merged.titles.filter { it.manga.id in incomingIds }
         val added = backup.titles.count { incoming -> current.titles.none { it.manga.id == incoming.manga.id } }
+        var categoriesAdded = 0
 
         transaction {
+            val existingByName = dao.categories().associateBy { it.name.lowercase() }
+            val categoryIds = LinkedHashMap<String, Long>()
+            merged.categories.forEach { category ->
+                val key = category.name.lowercase()
+                val existing = existingByName[key]
+                if (existing != null) {
+                    categoryIds[key] = existing.id
+                    if (category.hidden && !existing.hidden) {
+                        dao.updateCategory(existing.id, existing.name, hidden = true)
+                    }
+                } else {
+                    val inserted = dao.insertCategory(
+                        CategoryEntity(name = category.name, hidden = category.hidden),
+                    )
+                    val resolved = if (inserted > 0L) {
+                        inserted
+                    } else {
+                        dao.categories()
+                            .firstOrNull { it.name.equals(category.name, ignoreCase = true) }?.id
+                    }
+                    if (resolved != null && resolved > 0L) {
+                        categoryIds[key] = resolved
+                        categoriesAdded++
+                    }
+                }
+            }
             toWrite.forEach { title ->
                 dao.upsertManga(title.manga)
                 if (title.chapters.isNotEmpty()) dao.upsertChapters(title.chapters)
+                val wanted = title.categories.mapNotNull { name -> categoryIds[name.lowercase()] }
+                if (wanted.isNotEmpty()) {
+                    dao.insertAssignments(wanted.map { MangaCategoryEntity(title.manga.id, it) })
+                }
             }
         }
 
@@ -200,6 +242,7 @@ class LibraryRepository(
             added = added,
             updated = backup.titles.size - added,
             chapters = backup.titles.sumOf { it.chapters.size },
+            categories = categoriesAdded,
         )
     }
 }

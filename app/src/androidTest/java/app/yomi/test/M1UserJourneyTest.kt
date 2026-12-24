@@ -22,6 +22,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -361,6 +362,15 @@ class M1UserJourneyTest {
         libraryAction(R.string.library_restore_backup)
         openTestDocumentsRoot()
         awaitObject(By.text("M1 backup.json"), "Backup fixture in the picker").click()
+        compose.waitUntil(15_000) {
+            try {
+                compose.onAllNodesWithText(text(R.string.library_restore_confirm))
+                    .fetchSemanticsNodes().isNotEmpty()
+            } catch (ignored: IllegalStateException) {
+                false
+            }
+        }
+        compose.onNodeWithText(text(R.string.library_restore_confirm)).performClick()
         waitFor("library")
         compose.waitUntil(15_000) { runBlocking { Graph.library.snapshot().titles.isNotEmpty() } }
         assertRestoredLibrary()
