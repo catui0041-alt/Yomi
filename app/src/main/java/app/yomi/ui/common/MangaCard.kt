@@ -1,6 +1,9 @@
 package app.yomi.ui.common
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yomi.design.YCover
@@ -36,6 +40,7 @@ import app.yomi.design.yPressable
  * grid and a search result: a title should not look like a different kind of
  * object depending on which screen produced it.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MangaCard(
     title: String,
@@ -49,12 +54,32 @@ fun MangaCard(
     favoriteDescription: String? = null,
     /** The localized "new chapters" word, or null when there is nothing new. */
     newBadge: String? = null,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(YRadius.card)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .yPressable(onClick = onClick),
+            .then(
+                if (selected) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    Modifier.yPressable(onClick = onClick)
+                },
+            ),
     ) {
         Box {
             YCover(url = coverUrl, contentDescription = title)
@@ -104,6 +129,7 @@ fun MangaCard(
 }
 
 /** The list form of [MangaCard]: same information, one horizontal row. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MangaRow(
     title: String,
@@ -117,12 +143,32 @@ fun MangaRow(
     favoriteDescription: String? = null,
     /** The localized "new chapters" word, or null when there is nothing new. */
     newBadge: String? = null,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(YRadius.card)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .yPressable(onClick = onClick)
+            .then(
+                if (selected) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    Modifier.yPressable(onClick = onClick)
+                },
+            )
             .padding(vertical = YSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

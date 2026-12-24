@@ -9,6 +9,7 @@ import app.yomi.data.ChapterNewsStore
 import app.yomi.data.LibraryRepository
 import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
+import app.yomi.data.MIGRATION_3_4
 import app.yomi.data.ReaderSettingsStore
 import app.yomi.data.YomiDatabase
 import app.yomi.download.DownloadCoordinator
@@ -63,7 +64,7 @@ object Graph {
         if (database != null) return
         val appContext = context.applicationContext
         database = Room.databaseBuilder(appContext, YomiDatabase::class.java, "yomi.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
         val shelfLocation = ShelfLocation(appContext)
         shelfLocationStore = shelfLocation

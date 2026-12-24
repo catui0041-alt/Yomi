@@ -7,6 +7,8 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -61,6 +63,43 @@ data class ChapterEntity(
     /** Page count last reported by the source; 0 when it has never been opened. */
     @ColumnInfo(defaultValue = "0")
     val totalPages: Int = 0,
+)
+
+/**
+ * A user-made shelf category. Hidden categories keep their titles out of the
+ * default shelf until the reader asks to show them; hiding never deletes a row.
+ */
+@Entity(tableName = "category", indices = [Index(value = ["name"], unique = true)])
+data class CategoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    @ColumnInfo(defaultValue = "0")
+    val hidden: Boolean = false,
+)
+
+/** Many-to-many membership between a title and a category. */
+@Entity(
+    tableName = "manga_category",
+    primaryKeys = ["mangaId", "categoryId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = MangaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["mangaId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("categoryId")],
+)
+data class MangaCategoryEntity(
+    val mangaId: Long,
+    val categoryId: Long,
 )
 
 /**
@@ -134,6 +173,37 @@ interface YomiDao {
             "LIMIT :limit",
     )
     suspend fun libraryEntriesPage(afterId: Long, limit: Int): List<LibraryEntry>
+
+    @Query("SELECT * FROM category ORDER BY name COLLATE NOCASE ASC")
+    fun observeCategories(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM category ORDER BY name COLLATE NOCASE ASC")
+    suspend fun categories(): List<CategoryEntity>
+
+    @Query("SELECT * FROM manga_category")
+    fun observeAssignments(): Flow<List<MangaCategoryEntity>>
+
+    @Query("SELECT * FROM manga_category")
+    suspend fun assignments(): List<MangaCategoryEntity>
+
+    /** Returns the new row id, or -1 when a category with that exact name exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCategory(category: CategoryEntity): Long
+
+    @Query("UPDATE category SET name = :name, hidden = :hidden WHERE id = :id")
+    suspend fun updateCategory(id: Long, name: String, hidden: Boolean)
+
+    @Query("DELETE FROM category WHERE id = :id")
+    suspend fun deleteCategory(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAssignments(entries: List<MangaCategoryEntity>)
+
+    @Query("DELETE FROM manga_category WHERE categoryId = :categoryId AND mangaId IN (:mangaIds)")
+    suspend fun removeAssignments(categoryId: Long, mangaIds: List<Long>)
+
+    @Query("DELETE FROM manga_category WHERE mangaId = :mangaId")
+    suspend fun clearAssignments(mangaId: Long)
 
     @Query("SELECT * FROM manga WHERE id = :id")
     suspend fun manga(id: Long): MangaEntity?
@@ -230,7 +300,10 @@ interface YomiDao {
     fun observeContinue(limit: Int): Flow<List<ContinueEntry>>
 }
 
-@Database(entities = [MangaEntity::class, ChapterEntity::class], version = 3)
+@Database(
+    entities = [MangaEntity::class, ChapterEntity::class, CategoryEntity::class, MangaCategoryEntity::class],
+    version = 4,
+)
 abstract class YomiDatabase : RoomDatabase() {
     abstract fun dao(): YomiDao
 }

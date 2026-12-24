@@ -40,6 +40,54 @@ class LibraryRepository(
 
     fun observeContinue(limit: Int = 6): Flow<List<ContinueEntry>> = dao.observeContinue(limit)
 
+    fun observeCategories(): Flow<List<CategoryEntity>> = dao.observeCategories()
+
+    fun observeAssignments(): Flow<List<MangaCategoryEntity>> = dao.observeAssignments()
+
+    suspend fun categories(): List<CategoryEntity> = dao.categories()
+
+    /**
+     * Creates a category, or returns the existing one whose name differs only by
+     * case. Trimming happens here so two screens cannot create "Reading" and
+     * "Reading " as separate shelves.
+     */
+    suspend fun createCategory(rawName: String): Long {
+        val name = rawName.trim()
+        if (name.isEmpty()) return -1L
+        val existing = dao.categories().firstOrNull { it.name.equals(name, ignoreCase = true) }
+        if (existing != null) return existing.id
+        val inserted = dao.insertCategory(CategoryEntity(name = name))
+        if (inserted > 0L) return inserted
+        return dao.categories().firstOrNull { it.name.equals(name, ignoreCase = true) }?.id ?: -1L
+    }
+
+    suspend fun renameCategory(id: Long, rawName: String): Boolean {
+        val name = rawName.trim()
+        if (name.isEmpty()) return false
+        val all = dao.categories()
+        val target = all.firstOrNull { it.id == id } ?: return false
+        if (all.any { it.id != id && it.name.equals(name, ignoreCase = true) }) return false
+        dao.updateCategory(id, name, target.hidden)
+        return true
+    }
+
+    suspend fun setCategoryHidden(id: Long, hidden: Boolean) {
+        val target = dao.categories().firstOrNull { it.id == id } ?: return
+        dao.updateCategory(id, target.name, hidden)
+    }
+
+    suspend fun deleteCategory(id: Long) = dao.deleteCategory(id)
+
+    suspend fun addToCategory(mangaIds: Collection<Long>, categoryId: Long) {
+        if (mangaIds.isEmpty()) return
+        dao.insertAssignments(mangaIds.map { MangaCategoryEntity(it, categoryId) })
+    }
+
+    suspend fun removeFromCategory(mangaIds: Collection<Long>, categoryId: Long) {
+        if (mangaIds.isEmpty()) return
+        dao.removeAssignments(categoryId, mangaIds.toList())
+    }
+
     fun observeChapters(mangaId: Long): Flow<List<ChapterEntity>> = dao.observeChapters(mangaId)
 
     suspend fun manga(id: Long): MangaEntity? = dao.manga(id)

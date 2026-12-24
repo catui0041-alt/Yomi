@@ -33,3 +33,32 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE manga ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+/**
+ * v4 adds shelf categories and their membership. Both tables are new, so every
+ * existing title, chapter and reading progress stays exactly where it was; old
+ * titles simply belong to no category until the reader assigns one.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `category` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`hidden` INTEGER NOT NULL DEFAULT 0)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_category_name` ON `category` (`name`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `manga_category` (" +
+                "`mangaId` INTEGER NOT NULL, " +
+                "`categoryId` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`mangaId`, `categoryId`), " +
+                "FOREIGN KEY(`mangaId`) REFERENCES `manga`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_manga_category_categoryId` " +
+                "ON `manga_category` (`categoryId`)",
+        )
+    }
+}

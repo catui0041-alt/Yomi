@@ -1,11 +1,14 @@
 package app.yomi.ui.library
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,13 +35,18 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +54,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,8 +80,10 @@ import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.BackupCodec
 import app.yomi.data.BackupStore
+import app.yomi.data.CategoryEntity
 import app.yomi.data.ChapterEntity
 import app.yomi.data.ContinueEntry
+import app.yomi.data.MangaCategoryEntity
 import app.yomi.data.ImportReport
 import app.yomi.data.LibraryEntry
 import app.yomi.data.LibraryFilter
@@ -149,6 +161,19 @@ fun LibraryScreen(
     var filterIndex by rememberSaveable { mutableStateOf(LibraryFilter.All.ordinal) }
     val filter = LibraryFilter.entries[filterIndex.coerceIn(0, LibraryFilter.entries.lastIndex)]
     var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val categories by Graph.library.observeCategories().collectAsState(initial = emptyList())
+    val assignments by Graph.library.observeAssignments().collectAsState(initial = emptyList())
+    var categoryFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var manageCategories by remember { mutableStateOf(false) }
+    var assignCategories by remember { mutableStateOf(false) }
+
+    val selectionMode = selection.isNotEmpty()
+    val toggleSelection: (Long) -> Unit = { id ->
+        selection = if (id in selection) selection - id else selection + id
+    }
+    BackHandler(enabled = selectionMode) { selection = emptySet() }
 
     val sourceOptions = remember(entries) {
         entries.map { it.manga.sourceId }.distinct()
@@ -159,10 +184,43 @@ fun LibraryScreen(
     // A removed extension must not leave the shelf filtered to nothing.
     val activeSource = sourceFilter?.takeIf { it in sourceIds }
 
-    val visible = remember(entries, sort, query, filter, activeSource) {
+    val visibleCategories = remember(categories, showHidden) {
+        categories.filter { showHidden || !it.hidden }
+    }
+    val hiddenCategoryIds = remember(categories) {
+        categories.filter { it.hidden }.mapTo(HashSet()) { it.id }
+    }
+    val hiddenMangaIds = remember(assignments, hiddenCategoryIds) {
+        if (hiddenCategoryIds.isEmpty()) {
+            emptySet()
+        } else {
+            assignments.filter { it.categoryId in hiddenCategoryIds }
+                .mapTo(HashSet()) { it.mangaId }
+        }
+    }
+    val assignedByManga = remember(assignments) {
+        assignments.groupBy({ it.mangaId }, { it.categoryId })
+    }
+    val activeCategory = categoryFilter?.takeIf { id -> visibleCategories.any { it.id == id } }
+
+    val visible = remember(
+        entries,
+        sort,
+        query,
+        filter,
+        activeSource,
+        activeCategory,
+        showHidden,
+        hiddenMangaIds,
+        assignedByManga,
+    ) {
+        val base = entries.filter { entry ->
+            (showHidden || entry.manga.id !in hiddenMangaIds) &&
+                (activeCategory == null || activeCategory in assignedByManga[entry.manga.id].orEmpty())
+        }
         searchLibraryEntries(
             filterLibraryEntriesBySource(
-                filterLibraryEntries(sortLibraryEntries(entries, sort), filter),
+                filterLibraryEntries(sortLibraryEntries(base, sort), filter),
                 activeSource,
             ),
             query,
@@ -355,17 +413,63 @@ fun LibraryScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             YTopBar(
-                title = stringResource(R.string.library_title),
-                subtitle = librarySubtitle(
-                    count = entries.size,
-                    visible = visible.size,
-                    query = query,
-                    filtered = filter != LibraryFilter.All || activeSource != null,
-                    busy = busy,
-                    loading = entryFlow == null,
-                ),
+                title = if (selectionMode) {
+                    stringResource(R.string.library_selected_count, selection.size)
+                } else {
+                    stringResource(R.string.library_title)
+                },
+                subtitle = if (selectionMode) {
+                    null
+                } else {
+                    librarySubtitle(
+                        count = entries.size,
+                        visible = visible.size,
+                        query = query,
+                        filtered = filter != LibraryFilter.All ||
+                            activeSource != null ||
+                            activeCategory != null,
+                        busy = busy,
+                        loading = entryFlow == null,
+                    )
+                },
+                leading = if (selectionMode) {
+                    {
+                        YIconButton(
+                            icon = Icons.Rounded.Close,
+                            label = stringResource(R.string.library_clear_selection),
+                            onClick = { selection = emptySet() },
+                        )
+                    }
+                } else {
+                    null
+                },
                 horizontalPadding = 0.dp,
                 actions = {
+                    if (selectionMode) {
+                        YIconButton(
+                            icon = Icons.Rounded.FavoriteBorder,
+                            label = stringResource(R.string.library_selection_favorite),
+                            onClick = {
+                                val ids = selection.toList()
+                                selection = emptySet()
+                                scope.launch { ids.forEach { Graph.library.setFavorite(it, true) } }
+                            },
+                        )
+                        YIconButton(
+                            icon = Icons.Rounded.FolderOpen,
+                            label = stringResource(R.string.library_selection_categories),
+                            onClick = { assignCategories = true },
+                        )
+                        YIconButton(
+                            icon = Icons.Rounded.RemoveCircleOutline,
+                            label = stringResource(R.string.library_selection_remove),
+                            onClick = {
+                                val ids = selection.toList()
+                                selection = emptySet()
+                                scope.launch { ids.forEach { Graph.library.setInLibrary(it, false) } }
+                            },
+                        )
+                    } else {
                     YIconButton(
                         icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
                         label = stringResource(
@@ -443,6 +547,15 @@ fun LibraryScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.library_manage_categories)) },
+                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                                enabled = entries.isNotEmpty(),
+                                onClick = {
+                                    menuOpen = false
+                                    manageCategories = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.library_choose_folder)) },
                                 leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
                                 enabled = !busy,
@@ -482,6 +595,7 @@ fun LibraryScreen(
                                 },
                             )
                         }
+                    }
                     }
                 },
             )
@@ -562,6 +676,77 @@ fun LibraryScreen(
                     }
                 }
             }
+
+            if (categories.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(YSpace.sm),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = YSpace.sm),
+                    ) {
+                        item(key = "all-categories") {
+                            FilterChip(
+                                selected = activeCategory == null,
+                                onClick = { categoryFilter = null },
+                                label = { Text(stringResource(R.string.library_category_all)) },
+                                modifier = Modifier.testTag("library-category-all"),
+                            )
+                        }
+                        rowItems(visibleCategories, key = { "category-${it.id}" }) { category ->
+                            FilterChip(
+                                selected = activeCategory == category.id,
+                                onClick = { categoryFilter = category.id },
+                                label = {
+                                    Text(
+                                        text = if (category.hidden) {
+                                            stringResource(
+                                                R.string.library_category_hidden_name,
+                                                category.name,
+                                            )
+                                        } else {
+                                            category.name
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                modifier = Modifier.testTag("library-category-${category.id}"),
+                            )
+                        }
+                        if (categories.any { it.hidden }) {
+                            item(key = "toggle-hidden") {
+                                FilterChip(
+                                    selected = showHidden,
+                                    onClick = {
+                                        showHidden = !showHidden
+                                        if (!showHidden) {
+                                            val filtered = categoryFilter
+                                            if (
+                                                filtered != null &&
+                                                categories.any { it.id == filtered && it.hidden }
+                                            ) {
+                                                categoryFilter = null
+                                            }
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                if (showHidden) {
+                                                    R.string.library_categories_hide_hidden
+                                                } else {
+                                                    R.string.library_categories_show_hidden
+                                                },
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (entryFlow == null) {
@@ -602,7 +787,9 @@ fun LibraryScreen(
             if (
                 continueReading.isNotEmpty() &&
                 query.isBlank() &&
-                filter == LibraryFilter.All
+                filter == LibraryFilter.All &&
+                activeCategory == null &&
+                !selectionMode
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
@@ -709,15 +896,49 @@ fun LibraryScreen(
                         entry = entry,
                         layout = layout,
                         seenAt = seenChapters[entry.manga.id] ?: 0L,
+                        selected = entry.manga.id in selection,
+                        onLongClick = { toggleSelection(entry.manga.id) },
                         // Toggling grid↔list moves the cards, it does not rebuild
                         // them: the lazy grid animates the placement instead of
                         // snapping. One system animation, no stagger per row.
                         modifier = Modifier.animateItem(),
-                        onClick = { onOpen(entry.manga.id) },
+                        onClick = {
+                            if (selectionMode) toggleSelection(entry.manga.id) else onOpen(entry.manga.id)
+                        },
                     )
                 }
             }
         }
+    }
+
+    if (assignCategories && selectionMode) {
+        CategoryAssignDialog(
+            categories = categories,
+            assignments = assignments,
+            selected = selection,
+            onToggle = { category, checked ->
+                val ids = selection.toList()
+                scope.launch {
+                    if (checked) {
+                        Graph.library.addToCategory(ids, category.id)
+                    } else {
+                        Graph.library.removeFromCategory(ids, category.id)
+                    }
+                }
+            },
+            onCreate = { name -> scope.launch { Graph.library.createCategory(name) } },
+            onDismiss = { assignCategories = false },
+        )
+    }
+    if (manageCategories) {
+        CategoryManagerDialog(
+            categories = categories,
+            onCreate = { name -> scope.launch { Graph.library.createCategory(name) } },
+            onRename = { id, name -> scope.launch { Graph.library.renameCategory(id, name) } },
+            onHidden = { id, hidden -> scope.launch { Graph.library.setCategoryHidden(id, hidden) } },
+            onDelete = { id -> scope.launch { Graph.library.deleteCategory(id) } },
+            onDismiss = { manageCategories = false },
+        )
     }
 }
 
@@ -726,6 +947,8 @@ private fun ShelfItem(
     entry: LibraryEntry,
     layout: LibraryLayout,
     seenAt: Long,
+    selected: Boolean,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -772,6 +995,8 @@ private fun ShelfItem(
             favorite = entry.manga.favorite,
             favoriteDescription = favoriteDescription,
             newBadge = newBadge,
+            selected = selected,
+            onLongClick = onLongClick,
             onClick = onClick,
         )
     } else {
@@ -786,6 +1011,8 @@ private fun ShelfItem(
             favorite = entry.manga.favorite,
             favoriteDescription = favoriteDescription,
             newBadge = newBadge,
+            selected = selected,
+            onLongClick = onLongClick,
             onClick = onClick,
         )
     }
@@ -1066,3 +1293,194 @@ private fun LibrarySort.label(): String = stringResource(
 )
 
 private enum class LibraryLayout { Grid, List }
+
+/**
+ * Assigns the selected titles to categories. A checkbox means "every selected
+ * title is in this category"; toggling it adds or removes all of them at once.
+ * A category can be created here without leaving the shelf.
+ */
+@Composable
+private fun CategoryAssignDialog(
+    categories: List<CategoryEntity>,
+    assignments: List<MangaCategoryEntity>,
+    selected: Set<Long>,
+    onToggle: (CategoryEntity, Boolean) -> Unit,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var newName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_categories_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (categories.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.library_categories_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                categories.forEach { category ->
+                    val checked = selected.isNotEmpty() && selected.all { id ->
+                        assignments.any { it.mangaId == id && it.categoryId == category.id }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggle(category, !checked) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { onToggle(category, it) },
+                        )
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(YSpace.sm))
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.library_category_new_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    onClick = {
+                        if (newName.isNotBlank()) {
+                            onCreate(newName.trim())
+                            newName = ""
+                        }
+                    },
+                    enabled = newName.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.library_category_new_create))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+/** Create, rename, hide, or delete categories. Deleting never touches titles. */
+@Composable
+private fun CategoryManagerDialog(
+    categories: List<CategoryEntity>,
+    onCreate: (String) -> Unit,
+    onRename: (Long, String) -> Unit,
+    onHidden: (Long, Boolean) -> Unit,
+    onDelete: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var newName by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<Long?>(null) }
+    var editName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_manage_categories)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (categories.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.library_categories_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                categories.forEach { category ->
+                    if (editingId == category.id) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = editName,
+                                onValueChange = { editName = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (editName.isNotBlank()) {
+                                        onRename(category.id, editName.trim())
+                                        editingId = null
+                                    }
+                                },
+                                enabled = editName.isNotBlank(),
+                            ) {
+                                Text(stringResource(R.string.library_category_save))
+                            }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = category.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(
+                                        checked = category.hidden,
+                                        onCheckedChange = { onHidden(category.id, it) },
+                                    )
+                                    Spacer(Modifier.width(YSpace.sm))
+                                    Text(
+                                        text = stringResource(R.string.library_category_hidden),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    editingId = category.id
+                                    editName = category.name
+                                },
+                            ) {
+                                Text(stringResource(R.string.library_category_rename))
+                            }
+                            YIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                label = stringResource(R.string.library_category_delete),
+                                onClick = { onDelete(category.id) },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(YSpace.sm))
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.library_category_new_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    onClick = {
+                        if (newName.isNotBlank()) {
+                            onCreate(newName.trim())
+                            newName = ""
+                        }
+                    },
+                    enabled = newName.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.library_category_new_create))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}

@@ -74,6 +74,24 @@
     <string name="library_filter_favorites_empty_body">Open a title and tap the heart to keep it here, apart from the rest of the shelf.</string>
     <string name="library_show_all">Show all titles</string>
     <string name="library_favorite_desc">Favorite</string>
+    <string name="library_selected_count">%1$d selected</string>
+    <string name="library_clear_selection">Clear selection</string>
+    <string name="library_selection_favorite">Add selected to favorites</string>
+    <string name="library_selection_categories">Assign selected to categories</string>
+    <string name="library_selection_remove">Remove selected from library</string>
+    <string name="library_manage_categories">Manage categories</string>
+    <string name="library_categories_title">Assign to categories</string>
+    <string name="library_categories_none">No categories yet. Create the first one below.</string>
+    <string name="library_category_all">All categories</string>
+    <string name="library_category_new_hint">New category name</string>
+    <string name="library_category_new_create">Create category</string>
+    <string name="library_category_hidden">Hidden category</string>
+    <string name="library_category_hidden_name">%1$s (hidden)</string>
+    <string name="library_category_delete">Delete category</string>
+    <string name="library_category_rename">Rename</string>
+    <string name="library_categories_hide_hidden">Hide hidden</string>
+    <string name="library_categories_show_hidden">Show hidden</string>
+    <string name="library_category_save">Save</string>
     <!-- Shelf badge: chapters arrived after the title was last opened. -->
     <string name="library_new_badge">New</string>
     <string name="library_finished_read_again">Finished · read again</string>

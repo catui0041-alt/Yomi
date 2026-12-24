@@ -74,6 +74,24 @@
     <string name="library_filter_favorites_empty_body">افتح عنوانًا واضغط القلب ليُحفظ هنا منفصلًا عن بقية الرفّ.</string>
     <string name="library_show_all">اعرض كل العناوين</string>
     <string name="library_favorite_desc">مفضّلة</string>
+    <string name="library_selected_count">تم تحديد %1$d</string>
+    <string name="library_clear_selection">إلغاء التحديد</string>
+    <string name="library_selection_favorite">أضف المحدد إلى المفضلة</string>
+    <string name="library_selection_categories">أضف المحدد إلى التصنيفات</string>
+    <string name="library_selection_remove">أزل المحدد من المكتبة</string>
+    <string name="library_manage_categories">إدارة التصنيفات</string>
+    <string name="library_categories_title">الإضافة إلى التصنيفات</string>
+    <string name="library_categories_none">لا تصنيفات بعد. أنشئ أول تصنيف أدناه.</string>
+    <string name="library_category_all">كل التصنيفات</string>
+    <string name="library_category_new_hint">اسم تصنيف جديد</string>
+    <string name="library_category_new_create">أنشئ التصنيف</string>
+    <string name="library_category_hidden">تصنيف مخفي</string>
+    <string name="library_category_hidden_name">%1$s (مخفي)</string>
+    <string name="library_category_delete">احذف التصنيف</string>
+    <string name="library_category_rename">إعادة التسمية</string>
+    <string name="library_categories_hide_hidden">أخفِ المخفية</string>
+    <string name="library_categories_show_hidden">أظهر المخفية</string>
+    <string name="library_category_save">حفظ</string>
     <!-- شارة الرفّ: فصول وصلت بعد آخر فتح للعنوان. -->
     <string name="library_new_badge">جديد</string>
     <string name="library_finished_read_again">انتهى · اقرأه مجددًا</string>

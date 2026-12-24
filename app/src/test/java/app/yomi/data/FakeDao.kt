@@ -15,8 +15,13 @@ internal class FakeDao : YomiDao {
 
     val mangaRows = linkedMapOf<Long, MangaEntity>()
     val chapterRows = linkedMapOf<Pair<Long, String>, ChapterEntity>()
+    val categoryRows = linkedMapOf<Long, CategoryEntity>()
+    val assignmentRows = mutableSetOf<MangaCategoryEntity>()
+    private var nextCategoryId = 1L
     private val libraryFlow = MutableStateFlow<List<MangaEntity>>(emptyList())
     private val chapterFlow = MutableStateFlow<List<ChapterEntity>>(emptyList())
+    private val categoryFlow = MutableStateFlow<List<CategoryEntity>>(emptyList())
+    private val assignmentFlow = MutableStateFlow<List<MangaCategoryEntity>>(emptyList())
 
     override fun observeLibrary(): Flow<List<MangaEntity>> = libraryFlow
 
@@ -31,6 +36,53 @@ internal class FakeDao : YomiDao {
                 )
             }
         }
+
+    override fun observeCategories(): Flow<List<CategoryEntity>> = categoryFlow
+
+    override suspend fun categories(): List<CategoryEntity> =
+        categoryRows.values.sortedBy { it.name.lowercase() }
+
+    override fun observeAssignments(): Flow<List<MangaCategoryEntity>> = assignmentFlow
+
+    override suspend fun assignments(): List<MangaCategoryEntity> = assignmentFlow.value
+
+    override suspend fun insertCategory(category: CategoryEntity): Long {
+        if (categoryRows.values.any { it.name == category.name }) return -1L
+        val id = if (category.id > 0L) category.id else nextCategoryId++
+        categoryRows[id] = category.copy(id = id)
+        categoryFlow.value = categoryRows.values.toList()
+        return id
+    }
+
+    override suspend fun updateCategory(id: Long, name: String, hidden: Boolean) {
+        categoryRows[id]?.let {
+            categoryRows[id] = it.copy(name = name, hidden = hidden)
+            categoryFlow.value = categoryRows.values.toList()
+        }
+    }
+
+    override suspend fun deleteCategory(id: Long) {
+        categoryRows.remove(id)
+        categoryFlow.value = categoryRows.values.toList()
+        assignmentRows.removeAll { it.categoryId == id }
+        assignmentFlow.value = assignmentRows.toList()
+    }
+
+    override suspend fun insertAssignments(entries: List<MangaCategoryEntity>) {
+        assignmentRows.addAll(entries)
+        assignmentFlow.value = assignmentRows.toList()
+    }
+
+    override suspend fun removeAssignments(categoryId: Long, mangaIds: List<Long>) {
+        val wanted = mangaIds.toSet()
+        assignmentRows.removeAll { it.categoryId == categoryId && it.mangaId in wanted }
+        assignmentFlow.value = assignmentRows.toList()
+    }
+
+    override suspend fun clearAssignments(mangaId: Long) {
+        assignmentRows.removeAll { it.mangaId == mangaId }
+        assignmentFlow.value = assignmentRows.toList()
+    }
 
     override suspend fun libraryEntriesPage(afterId: Long, limit: Int): List<LibraryEntry> =
         mangaRows.values
