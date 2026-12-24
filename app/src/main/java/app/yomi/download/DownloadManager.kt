@@ -31,18 +31,22 @@ data class QueuedChapter(
 /** What the downloads screen renders. */
 data class DownloadQueueState(
     val pending: List<QueuedChapter> = emptyList(),
+    /** Chapters the reader stopped; they keep their place until resumed. */
+    val paused: List<QueuedChapter> = emptyList(),
     /** Chapters being fetched right now, with the text needed to draw them. */
     val active: Map<String, QueuedChapter> = emptyMap(),
     val progress: Map<String, Pair<Int, Int>> = emptyMap(),
     val failures: Map<String, String> = emptyMap(),
+    /** The full entry for each failure, so retry works without asking the database. */
+    val failedEntries: Map<String, QueuedChapter> = emptyMap(),
 ) {
-    val isIdle: Boolean get() = pending.isEmpty() && active.isEmpty()
+    val isIdle: Boolean get() = pending.isEmpty() && active.isEmpty() && paused.isEmpty()
 }
 
 /** A key that survives a trip through a text file and back. */
 fun downloadKey(mangaId: Long, chapterUrl: String): String = "$mangaId\u0000$chapterUrl"
 
-private const val KEY_SEPARATOR = '\u0000'
+private const val PAUSED_MARK = "paused"
 
 /**
  * Stable marker for "the phone is full", so the screen can say it in the
@@ -78,7 +82,11 @@ class DownloadManager(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
 
-    private val _state = MutableStateFlow(DownloadQueueState(pending = loadQueue()))
+    private val _state = MutableStateFlow(
+        loadQueue().let { saved ->
+            DownloadQueueState(pending = saved.first, paused = saved.second)
+        },
+    )
     val state: StateFlow<DownloadQueueState> = _state.asStateFlow()
 
     /** Written from the caller's thread and from every running download. */
@@ -98,6 +106,7 @@ class DownloadManager(
             val known = buildSet {
                 addAll(current.pending.map { downloadKey(it.mangaId, it.chapterUrl) })
                 addAll(current.active.keys)
+                addAll(current.paused.map { downloadKey(it.mangaId, it.chapterUrl) })
             }
             val fresh = chapters
                 .filter { downloadKey(manga.id, it.url) !in known }
@@ -114,22 +123,29 @@ class DownloadManager(
                 current
             } else {
                 added = true
-                current.copy(pending = current.pending + fresh)
+                val freshKeys = fresh.mapTo(HashSet()) { downloadKey(it.mangaId, it.chapterUrl) }
+                current.copy(
+                    pending = current.pending + fresh,
+                    failures = current.failures - freshKeys,
+                    failedEntries = current.failedEntries - freshKeys,
+                )
             }
         }
         if (added) pump()
     }
 
-    /** Stops a chapter: queued ones leave the queue, running ones are cancelled. */
+    /** Stops a chapter: queued, paused and running ones all leave the queue. */
     fun cancel(mangaId: Long, chapterUrl: String) {
         val key = downloadKey(mangaId, chapterUrl)
         jobs.remove(key)?.cancel()
         update { current ->
             current.copy(
                 pending = current.pending.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key },
+                paused = current.paused.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key },
                 active = current.active - key,
                 progress = current.progress - key,
                 failures = current.failures - key,
+                failedEntries = current.failedEntries - key,
             )
         }
         // A cancelled runner frees a slot; fill it instead of waiting for the
@@ -137,8 +153,66 @@ class DownloadManager(
         pump()
     }
 
+    /**
+     * Stops a chapter without forgetting it. Stored pages stay on disk, so
+     * resuming later continues from where the download stopped.
+     */
+    fun pause(mangaId: Long, chapterUrl: String) {
+        val key = downloadKey(mangaId, chapterUrl)
+        jobs.remove(key)?.cancel()
+        update { current ->
+            val entry = current.active[key]
+                ?: current.pending.firstOrNull { downloadKey(it.mangaId, it.chapterUrl) == key }
+                ?: return@update current
+            current.copy(
+                pending = current.pending.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key },
+                paused = current.paused.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key } + entry,
+                active = current.active - key,
+                progress = current.progress - key,
+                failures = current.failures - key,
+                failedEntries = current.failedEntries - key,
+            )
+        }
+        pump()
+    }
+
+    /** Puts a paused chapter back at the end of the waiting list. */
+    fun resume(mangaId: Long, chapterUrl: String) {
+        val key = downloadKey(mangaId, chapterUrl)
+        var moved = false
+        update { current ->
+            val entry = current.paused.firstOrNull { downloadKey(it.mangaId, it.chapterUrl) == key }
+                ?: return@update current
+            moved = true
+            current.copy(
+                paused = current.paused.filterNot { downloadKey(it.mangaId, it.chapterUrl) == key },
+                pending = current.pending + entry,
+                failures = current.failures - key,
+                failedEntries = current.failedEntries - key,
+            )
+        }
+        if (moved) pump()
+    }
+
+    /** Re-queues a failed chapter; stored pages make it continue, not restart. */
+    fun retry(mangaId: Long, chapterUrl: String): Boolean {
+        val key = downloadKey(mangaId, chapterUrl)
+        var moved = false
+        update { current ->
+            val entry = current.failedEntries[key] ?: return@update current
+            moved = true
+            current.copy(
+                failures = current.failures - key,
+                failedEntries = current.failedEntries - key,
+                pending = current.pending + entry,
+            )
+        }
+        if (moved) pump()
+        return moved
+    }
+
     fun clearFailures() {
-        update { it.copy(failures = emptyMap()) }
+        update { it.copy(failures = emptyMap(), failedEntries = emptyMap()) }
     }
 
     private fun pump() {
@@ -223,10 +297,16 @@ class DownloadManager(
             } else {
                 latest.failures + (key to reason)
             }
+            val failedEntries = if (reason == null) {
+                latest.failedEntries - key
+            } else {
+                latest.failedEntries + (key to entry)
+            }
             latest.copy(
                 active = latest.active - key,
                 progress = latest.progress - key,
                 failures = failures,
+                failedEntries = failedEntries,
             )
         }
         jobs.remove(key)
@@ -234,52 +314,59 @@ class DownloadManager(
     }
 
     private fun update(transform: (DownloadQueueState) -> DownloadQueueState) {
-        var pendingChanged = false
+        var queueChanged = false
         _state.update { current ->
             val next = transform(current)
-            if (next.pending != current.pending) pendingChanged = true
+            queueChanged = next.pending != current.pending || next.paused != current.paused
             next
         }
-        if (pendingChanged) saveQueue()
+        if (queueChanged) saveQueue()
     }
 
     /**
-     * One line per chapter, tab separated. A malformed line is dropped rather
-     * than crashing the app on the next launch.
+     * One line per chapter, tab separated; a sixth column marks a paused entry.
+     * A malformed line is dropped rather than crashing the app on the next launch.
      */
-    private fun loadQueue(): List<QueuedChapter> {
-        if (!queueFile.isFile) return emptyList()
-        return queueFile.readLines().mapNotNull { line ->
+    private fun loadQueue(): Pair<List<QueuedChapter>, List<QueuedChapter>> {
+        if (!queueFile.isFile) return emptyList<QueuedChapter>() to emptyList()
+        val pending = mutableListOf<QueuedChapter>()
+        val paused = mutableListOf<QueuedChapter>()
+        queueFile.readLines().forEach { line ->
             val parts = line.split('\t')
-            if (parts.size < 5) return@mapNotNull null
-            val mangaId = parts[0].toLongOrNull() ?: return@mapNotNull null
-            QueuedChapter(
+            if (parts.size < 5) return@forEach
+            val mangaId = parts[0].toLongOrNull() ?: return@forEach
+            val entry = QueuedChapter(
                 mangaId = mangaId,
                 sourceId = parts[1],
                 chapterUrl = parts[2],
                 mangaTitle = parts[3],
                 chapterName = parts[4],
             )
+            if (parts.getOrNull(5) == PAUSED_MARK) paused += entry else pending += entry
         }
+        return pending to paused
     }
 
     private fun saveQueue() = synchronized(queueLock) {
         // Read under the lock: the last writer then persists the last state
         // instead of an older pending list it captured before a newer change.
-        val pending = _state.value.pending
+        val state = _state.value
         runCatching {
             queueFile.parentFile?.mkdirs()
-            queueFile.writeText(
-                pending.joinToString(separator = "\n") { entry ->
-                    listOf(
-                        entry.mangaId.toString(),
-                        entry.sourceId,
-                        entry.chapterUrl,
-                        entry.mangaTitle,
-                        entry.chapterName,
-                    ).joinToString(separator = "\t")
-                },
-            )
+            val lines = state.pending.map { entry -> queueLine(entry, paused = false) } +
+                state.paused.map { entry -> queueLine(entry, paused = true) }
+            queueFile.writeText(lines.joinToString(separator = "\n"))
         }
+    }
+
+    private fun queueLine(entry: QueuedChapter, paused: Boolean): String {
+        val fields = listOf(
+            entry.mangaId.toString(),
+            entry.sourceId,
+            entry.chapterUrl,
+            entry.mangaTitle,
+            entry.chapterName,
+        )
+        return (if (paused) fields + PAUSED_MARK else fields).joinToString(separator = "\t")
     }
 }

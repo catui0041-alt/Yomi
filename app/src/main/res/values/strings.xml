@@ -334,6 +334,11 @@
     <string name="downloads_progress">Page %1$d of %2$d</string>
     <string name="downloads_starting">Starting…</string>
     <string name="downloads_cancel">Cancel download</string>
+    <string name="downloads_pause">Pause download</string>
+    <string name="downloads_resume">Resume download</string>
+    <string name="downloads_paused">Paused</string>
+    <string name="downloads_paused_supporting">Stored pages stay on this device until you resume</string>
+    <string name="downloads_retry">Try download again</string>
     <string name="downloads_failed">Failed</string>
     <string name="downloads_failed_supporting">Pages already stored are kept; asking again continues from them</string>
     <string name="downloads_clear_failures">Clear the list</string>

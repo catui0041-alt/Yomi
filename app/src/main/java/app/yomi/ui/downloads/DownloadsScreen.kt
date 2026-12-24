@@ -19,6 +19,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -123,6 +126,9 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     title = entry.chapterName,
                     subtitle = entry.mangaTitle,
                     progress = queue.progress[key] ?: (0 to 0),
+                    onPause = {
+                        Graph.downloaderQueue.pause(entry.mangaId, entry.chapterUrl)
+                    },
                     onCancel = {
                         Graph.downloaderQueue.cancel(entry.mangaId, entry.chapterUrl)
                     },
@@ -160,6 +166,60 @@ fun DownloadsScreen(onBack: () -> Unit) {
                         )
                     }
                     YIconButton(
+                        icon = Icons.Rounded.Pause,
+                        label = stringResource(R.string.downloads_pause),
+                        onClick = {
+                            Graph.downloaderQueue.pause(entry.mangaId, entry.chapterUrl)
+                        },
+                    )
+                    YIconButton(
+                        icon = Icons.Rounded.Close,
+                        label = stringResource(R.string.downloads_cancel),
+                        onClick = {
+                            Graph.downloaderQueue.cancel(entry.mangaId, entry.chapterUrl)
+                        },
+                    )
+                }
+            }
+        }
+
+        if (queue.paused.isNotEmpty()) {
+            item {
+                YSectionHeader(
+                    title = stringResource(R.string.downloads_paused),
+                    supporting = stringResource(R.string.downloads_paused_supporting),
+                )
+            }
+            items(queue.paused, key = { downloadKey(it.mangaId, it.chapterUrl) }) { entry ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = YSpace.gutter, vertical = YSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.chapterName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = entry.mangaTitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    YIconButton(
+                        icon = Icons.Rounded.PlayArrow,
+                        label = stringResource(R.string.downloads_resume),
+                        onClick = {
+                            Graph.downloaderQueue.resume(entry.mangaId, entry.chapterUrl)
+                        },
+                    )
+                    YIconButton(
                         icon = Icons.Rounded.Close,
                         label = stringResource(R.string.downloads_cancel),
                         onClick = {
@@ -178,26 +238,39 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 )
             }
             items(queue.failures.entries.toList(), key = { it.key }) { (key, reason) ->
-                Column(
+                val entry = queue.failedEntries[key]
+                val mangaId = entry?.mangaId ?: key.substringBefore('\u0000').toLongOrNull()
+                val chapterUrl = entry?.chapterUrl ?: key.substringAfter('\u0000')
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = YSpace.gutter, vertical = YSpace.xs),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = key.substringAfter('\u0000'),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (reason == NO_SPACE_REASON) {
-                            stringResource(R.string.manga_download_no_space)
-                        } else {
-                            reason
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry?.chapterName ?: chapterUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (reason == NO_SPACE_REASON) {
+                                stringResource(R.string.manga_download_no_space)
+                            } else {
+                                reason
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (mangaId != null) {
+                        YIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            label = stringResource(R.string.downloads_retry),
+                            onClick = { Graph.downloaderQueue.retry(mangaId, chapterUrl) },
+                        )
+                    }
                 }
             }
             item {
@@ -285,6 +358,7 @@ private fun ActiveRow(
     title: String,
     subtitle: String,
     progress: Pair<Int, Int>,
+    onPause: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val total = progress.second.coerceAtLeast(0)
@@ -325,6 +399,11 @@ private fun ActiveRow(
             )
         }
         Spacer(Modifier.width(YSpace.sm))
+        YIconButton(
+            icon = Icons.Rounded.Pause,
+            label = stringResource(R.string.downloads_pause),
+            onClick = onPause,
+        )
         YIconButton(
             icon = Icons.Rounded.Close,
             label = stringResource(R.string.downloads_cancel),
