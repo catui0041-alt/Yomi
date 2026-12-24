@@ -21,6 +21,16 @@ fun filterChapters(chapters: List<ChapterEntity>, query: String): List<ChapterEn
     return chapters.filter { it.name.contains(needle, ignoreCase = true) }
 }
 
+/** How the chapter list is shown. Stored chapter order stays the reading order. */
+enum class ChapterOrder { OldestFirst, NewestFirst }
+
+fun orderChapters(chapters: List<ChapterEntity>, order: ChapterOrder): List<ChapterEntity> =
+    when (order) {
+        // sortedBy is stable, so chapters with the same number keep the source order.
+        ChapterOrder.OldestFirst -> chapters.sortedBy { it.number }
+        ChapterOrder.NewestFirst -> chapters.sortedByDescending { it.number }
+    }
+
 /**
  * The chapters a refresh actually brought in: incoming urls the shelf has never
  * stored. A known url can still change its name or date, so it is not news and

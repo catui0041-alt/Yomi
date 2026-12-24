@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -59,8 +60,10 @@ import androidx.compose.ui.unit.dp
 import app.yomi.Graph
 import app.yomi.R
 import app.yomi.data.ChapterEntity
+import app.yomi.data.ChapterOrder
 import app.yomi.data.MangaEntity
 import app.yomi.data.filterChapters
+import app.yomi.data.orderChapters
 import app.yomi.download.NO_SPACE_REASON
 import app.yomi.download.downloadKey
 import app.yomi.data.newChapterUrls
@@ -112,8 +115,12 @@ fun MangaScreen(
     var downloadedUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var chapterQuery by rememberSaveable { mutableStateOf("") }
-    val visibleChapters = remember(chapters, chapterQuery) {
-        filterChapters(chapters, chapterQuery)
+    var newestFirst by rememberSaveable { mutableStateOf(false) }
+    val visibleChapters = remember(chapters, chapterQuery, newestFirst) {
+        orderChapters(
+            filterChapters(chapters, chapterQuery),
+            if (newestFirst) ChapterOrder.NewestFirst else ChapterOrder.OldestFirst,
+        )
     }
 
     LaunchedEffect(mangaId) {
@@ -402,6 +409,13 @@ fun MangaScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
+                    )
+                    YIconButton(
+                        icon = Icons.AutoMirrored.Rounded.Sort,
+                        label = stringResource(
+                            if (newestFirst) R.string.manga_sort_oldest else R.string.manga_sort_newest,
+                        ),
+                        onClick = { newestFirst = !newestFirst },
                     )
                     YIconButton(
                         icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,

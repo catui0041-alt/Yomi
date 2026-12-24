@@ -206,6 +206,8 @@
     <string name="manga_search_chapters">ابحث في الفصول</string>
     <string name="manga_search_close">أغلق بحث الفصول</string>
     <string name="manga_search_hint">ابحث باسم الفصل</string>
+    <string name="manga_sort_newest">اعرض الأحدث أولًا</string>
+    <string name="manga_sort_oldest">اعرض الأقدم أولًا</string>
     <string name="manga_no_chapter_matches">لا فصل يطابق «%1$s».</string>
     <string name="manga_mark_read">علّم كمقروء</string>
     <string name="manga_mark_unread">علّم كغير مقروء</string>

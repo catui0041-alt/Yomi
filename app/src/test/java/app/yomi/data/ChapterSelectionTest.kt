@@ -76,6 +76,26 @@ class ChapterSelectionTest {
     }
 
     @Test
+    fun `chapter list order toggles without touching chapter data`() {
+        val chapters = listOf(
+            chapter(number = 3f, page = 0, read = false, readAt = 0),
+            chapter(number = 1f, page = 0, read = false, readAt = 0),
+            chapter(number = 2f, page = 0, read = false, readAt = 0),
+        )
+
+        assertEquals(
+            listOf(1f, 2f, 3f),
+            orderChapters(chapters, ChapterOrder.OldestFirst).map { it.number },
+        )
+        assertEquals(
+            listOf(3f, 2f, 1f),
+            orderChapters(chapters, ChapterOrder.NewestFirst).map { it.number },
+        )
+        // The caller's list is untouched; a screen toggle is not a data change.
+        assertEquals(listOf(3f, 1f, 2f), chapters.map { it.number })
+    }
+
+    @Test
     fun `a refresh only reports chapters the shelf has never stored`() {
         val existing = listOf(
             chapter(number = 1f, page = 9, read = true, readAt = 10),
