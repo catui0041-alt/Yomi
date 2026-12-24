@@ -81,7 +81,6 @@ import app.yomi.R
 import app.yomi.data.BackupCodec
 import app.yomi.data.BackupStore
 import app.yomi.data.CategoryEntity
-import app.yomi.data.ChapterEntity
 import app.yomi.data.ContinueEntry
 import app.yomi.data.MangaCategoryEntity
 import app.yomi.data.ImportReport
@@ -92,10 +91,8 @@ import app.yomi.data.ShelfImporter
 import app.yomi.data.filterLibraryEntries
 import app.yomi.data.filterLibraryEntriesBySource
 import app.yomi.data.hasNewChapters
-import app.yomi.data.newChapterUrls
 import app.yomi.data.searchLibraryEntries
 import app.yomi.data.sortLibraryEntries
-import app.yomi.source.SManga
 import app.yomi.design.YActionButton
 import app.yomi.design.YActionStyle
 import app.yomi.design.YCover
@@ -259,36 +256,8 @@ fun LibraryScreen(
             for (entry in entries) {
                 val title = entry.manga
                 checkStatus = context.getString(R.string.library_check_running, done + 1, total)
-                val source = Graph.sources().byId(title.sourceId)
-                if (source == null) {
-                    failed++
-                    done++
-                    continue
-                }
                 try {
-                    val fresh = withContext(Dispatchers.IO) {
-                        source.chapters(
-                            SManga(
-                                url = title.url,
-                                title = title.title,
-                                author = title.author,
-                                description = title.description,
-                                coverUrl = title.coverUrl,
-                            ),
-                        )
-                    }
-                    arrived += newChapterUrls(Graph.library.chapters(title.id), fresh).size
-                    Graph.library.saveChapters(
-                        fresh.map { chapter ->
-                            ChapterEntity(
-                                mangaId = title.id,
-                                url = chapter.url,
-                                name = chapter.name,
-                                number = chapter.number,
-                                uploadedAt = chapter.uploadedAt,
-                            )
-                        },
-                    )
+                    arrived += withContext(Dispatchers.IO) { Graph.updater.check(title) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Throwable) {

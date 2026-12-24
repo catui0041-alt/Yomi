@@ -98,6 +98,20 @@ internal class FakeDao : YomiDao {
                 )
             }
 
+    override fun observeUnreadChapters(): Flow<List<UnreadChapter>> =
+        combine(libraryFlow, chapterFlow) { mangas, chapters ->
+            chapters.filter { !it.read && it.uploadedAt > 0L }
+                .mapNotNull { chapter ->
+                    val manga = mangas.firstOrNull { it.id == chapter.mangaId && it.inLibrary }
+                        ?: return@mapNotNull null
+                    UnreadChapter(manga, chapter.url, chapter.name, chapter.uploadedAt)
+                }
+                .sortedWith(
+                    compareByDescending<UnreadChapter> { it.uploadedAt }
+                        .thenBy { it.manga.title.lowercase() },
+                )
+        }
+
     override fun observeRecent(): Flow<List<MangaEntity>> =
         libraryFlow.map { list -> list.filter { !it.inLibrary } }
 

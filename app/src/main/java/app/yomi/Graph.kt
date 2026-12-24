@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import app.yomi.data.AppearanceSettingsStore
 import app.yomi.data.ChapterNewsStore
 import app.yomi.data.LibraryRepository
+import app.yomi.data.LibraryUpdater
 import app.yomi.data.MIGRATION_1_2
 import app.yomi.data.MIGRATION_2_3
 import app.yomi.data.MIGRATION_3_4
@@ -92,6 +93,10 @@ object Graph {
         appearanceSettingsStore = AppearanceSettingsStore(appContext)
         chapterNewsStore = ChapterNewsStore(appContext)
     }
+
+    /** Source-to-repository chapter refresh used by the shelf and updates page. */
+    val updater: LibraryUpdater
+        get() = LibraryUpdater(sources(), library)
 
     fun local(): LocalSource = requireNotNull(localSource) { "Graph not initialised" }
 

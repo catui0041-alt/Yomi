@@ -6,6 +6,7 @@
     <string name="tab_library">المكتبة</string>
     <string name="tab_browse">تصفّح</string>
     <string name="tab_history">السجل</string>
+    <string name="tab_updates">التحديثات</string>
     <string name="tab_more">المزيد</string>
 
     <!-- Shared actions and labels -->
@@ -179,6 +180,17 @@
         <item quantity="other">%d عنوان على الجهاز</item>
     </plurals>
 
+    <!-- Updates -->
+    <string name="updates_title">التحديثات</string>
+    <string name="updates_subtitle_loading">جارٍ فتح التحديثات…</string>
+    <string name="updates_subtitle_none">لا فصول جديدة</string>
+    <string name="updates_subtitle_count">%1$s · %2$s</string>
+    <string name="updates_empty_title">لا جديد تقرؤه</string>
+    <string name="updates_empty_body">تظهر هنا الفصول غير المقروءة التي تذكر مصادرها تاريخ رفع، مجمّعة بالعنوان. افحص الآن للبحث عن فصول جديدة.</string>
+    <string name="updates_check_all">افحص كل العناوين لفصول جديدة</string>
+    <string name="updates_check_title">افحص هذا العنوان لفصول جديدة</string>
+    <string name="updates_uploaded">أُضيف %1$s</string>
+
     <!-- History -->
     <string name="history_title">السجل</string>
     <string name="history_subtitle_loading">جارٍ فتح السجل…</string>
@@ -339,6 +351,9 @@
     <string name="more_export_backup">تصدير نسخة احتياطية</string>
     <string name="more_restore_backup">استعادة نسخة احتياطية</string>
     <string name="more_working">جارٍ العمل…</string>
+    <string name="more_history">السجل</string>
+    <string name="more_history_supporting">ما قرأته وأين توقفت</string>
+    <string name="more_history_open">افتح السجل</string>
     <string name="more_downloads">التنزيلات</string>
     <string name="more_downloads_supporting">ما هو على الجهاز، وكيف تُحرّر مساحته</string>
     <string name="more_downloads_open">افتح التنزيلات</string>

@@ -40,6 +40,9 @@ class LibraryRepository(
 
     fun observeContinue(limit: Int = 6): Flow<List<ContinueEntry>> = dao.observeContinue(limit)
 
+    /** Unread chapters with an upload date, newest first, across the library. */
+    fun observeUnreadChapters(): Flow<List<UnreadChapter>> = dao.observeUnreadChapters()
+
     fun observeCategories(): Flow<List<CategoryEntity>> = dao.observeCategories()
 
     fun observeAssignments(): Flow<List<MangaCategoryEntity>> = dao.observeAssignments()

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +46,7 @@ import app.yomi.ui.more.MoreScreen
 import app.yomi.ui.reader.ReaderScreen
 import app.yomi.ui.search.GlobalSearchScreen
 import app.yomi.ui.source.SourceScreen
+import app.yomi.ui.updates.UpdatesScreen
 
 /**
  * Where the app is right now, as one value.
@@ -60,6 +62,7 @@ private sealed interface Destination {
     data class Source(val sourceId: String) : Destination
     object Downloads : Destination
     object Search : Destination
+    object History : Destination
     data class Reader(val mangaId: Long, val chapterUrl: String) : Destination
 }
 
@@ -71,6 +74,7 @@ private val Destination.depth: Int
         is Destination.Source -> 2
         Destination.Downloads -> 2
         Destination.Search -> 2
+        Destination.History -> 2
         is Destination.Reader -> 3
     }
 
@@ -98,6 +102,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     var sourceId by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var showDownloads by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     // Carried into GlobalSearchScreen so "search every source" opens on the
     // query the reader already typed, instead of an empty field.
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -127,20 +132,23 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         mangaId = null
     }
 
-    BackHandler(enabled = mangaId != null || sourceId != null || searching || showDownloads) {
+    BackHandler(
+        enabled = mangaId != null || sourceId != null || searching || showDownloads || showHistory,
+    ) {
         when {
             chapterUrl != null -> chapterUrl = null
             mangaId != null -> mangaId = null
             sourceId != null -> sourceId = null
             searching -> searching = false
-            else -> showDownloads = false
+            showDownloads -> showDownloads = false
+            else -> showHistory = false
         }
     }
 
     val destinations = listOf(
         YNavItem(stringResource(R.string.tab_library), Icons.Outlined.Collections),
         YNavItem(stringResource(R.string.tab_browse), Icons.Outlined.Explore),
-        YNavItem(stringResource(R.string.tab_history), Icons.Outlined.History),
+        YNavItem(stringResource(R.string.tab_updates), Icons.Outlined.NewReleases),
         YNavItem(stringResource(R.string.tab_more), Icons.Outlined.Tune),
     )
 
@@ -158,6 +166,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
         sourceId != null -> Destination.Source(sourceId!!)
         showDownloads -> Destination.Downloads
         searching -> Destination.Search
+        showHistory -> Destination.History
         else -> Destination.Tab(tab)
     }
 
@@ -211,6 +220,11 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                     onBack = { searching = false },
                 )
 
+                Destination.History -> HistoryScreen(
+                    onOpen = openManga,
+                    onResume = resume,
+                )
+
                 is Destination.Tab -> when (target.index) {
                     0 -> LibraryScreen(
                         onOpen = openManga,
@@ -243,13 +257,14 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
                         },
                     )
 
-                    2 -> HistoryScreen(onOpen = openManga, onResume = resume)
+                    2 -> UpdatesScreen(onOpen = openManga, onResume = resume)
                     else -> MoreScreen(
                         onOpenGuide = { id, url ->
                             tab = 0
                             resume(id, url)
                         },
                         onOpenDownloads = { showDownloads = true },
+                        onOpenHistory = { showHistory = true },
                     )
                 }
             }

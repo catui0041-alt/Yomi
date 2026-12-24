@@ -103,6 +103,17 @@ data class MangaCategoryEntity(
 )
 
 /**
+ * An unread chapter that carries an upload date, joined with its title. The
+ * updates page groups these by title; local shelves without dates never appear.
+ */
+data class UnreadChapter(
+    @Embedded val manga: MangaEntity,
+    val chapterUrl: String,
+    val chapterName: String,
+    val uploadedAt: Long,
+)
+
+/**
  * One row for the "continue reading" rail: a title plus the chapter that was
  * actually open most recently.
  */
@@ -273,6 +284,14 @@ interface YomiDao {
 
     @Query("SELECT * FROM chapter ORDER BY mangaId ASC, number ASC")
     suspend fun allChapters(): List<ChapterEntity>
+
+    @Query(
+        "SELECT m.*, c.url AS chapterUrl, c.name AS chapterName, c.uploadedAt AS uploadedAt " +
+            "FROM manga m JOIN chapter c ON c.mangaId = m.id " +
+            "WHERE m.inLibrary = 1 AND c.read = 0 AND c.uploadedAt > 0 " +
+            "ORDER BY c.uploadedAt DESC, m.title COLLATE NOCASE ASC",
+    )
+    fun observeUnreadChapters(): Flow<List<UnreadChapter>>
 
     @Query("SELECT * FROM manga WHERE inLibrary = 0 ORDER BY addedAt DESC LIMIT 30")
     fun observeRecent(): Flow<List<MangaEntity>>

@@ -6,6 +6,7 @@
     <string name="tab_library">Library</string>
     <string name="tab_browse">Browse</string>
     <string name="tab_history">History</string>
+    <string name="tab_updates">Updates</string>
     <string name="tab_more">More</string>
 
     <!-- Shared actions and labels -->
@@ -159,6 +160,17 @@
         <item quantity="other">%d titles on the device</item>
     </plurals>
 
+    <!-- Updates -->
+    <string name="updates_title">Updates</string>
+    <string name="updates_subtitle_loading">Opening updates…</string>
+    <string name="updates_subtitle_none">No new chapters</string>
+    <string name="updates_subtitle_count">%1$s · %2$s</string>
+    <string name="updates_empty_title">Nothing new to read</string>
+    <string name="updates_empty_body">Unread chapters with an upload date from your sources appear here, grouped by title. Check now to look for new chapters.</string>
+    <string name="updates_check_all">Check all titles for new chapters</string>
+    <string name="updates_check_title">Check this title for new chapters</string>
+    <string name="updates_uploaded">Added %1$s</string>
+
     <!-- History -->
     <string name="history_title">History</string>
     <string name="history_subtitle_loading">Opening the log…</string>
@@ -307,6 +319,9 @@
     <string name="more_export_backup">Export backup</string>
     <string name="more_restore_backup">Restore backup</string>
     <string name="more_working">Working…</string>
+    <string name="more_history">History</string>
+    <string name="more_history_supporting">What you read and where you stopped</string>
+    <string name="more_history_open">Open history</string>
     <string name="more_downloads">Downloads</string>
     <string name="more_downloads_supporting">What is on this device, and how to free it</string>
     <string name="more_downloads_open">Open downloads</string>

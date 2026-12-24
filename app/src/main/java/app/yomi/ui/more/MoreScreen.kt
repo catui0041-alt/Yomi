@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -79,6 +80,7 @@ import kotlinx.coroutines.withContext
 fun MoreScreen(
     onOpenGuide: (Long, String) -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -554,6 +556,22 @@ fun MoreScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        item {
+            YSectionHeader(
+                title = stringResource(R.string.more_history),
+                supporting = stringResource(R.string.more_history_supporting),
+            )
+            YCard {
+                YActionButton(
+                    label = stringResource(R.string.more_history_open),
+                    onClick = onOpenHistory,
+                    icon = Icons.Outlined.History,
+                    style = YActionStyle.Tonal,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
