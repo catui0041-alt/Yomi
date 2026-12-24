@@ -32,6 +32,12 @@ design/    رموز وثيم ومكوّنات — لا يعرف data ولا sour
 الاعتماد أحادي الاتجاه: `ui → data → source`. لا يعرف `source` شيئًا عن Room،
 ولا يعرف `design` شيئًا عن أي منهما.
 
+**R1 (2026-12-24):** ضمن إعادة البناء في [`REBUILD_PLAN.md`](REBUILD_PLAN.md)،
+انتقل نظام التصميم إلى الوحدة `:core:design` (نفس حزمة `app.yomi.design`،
+وموارد النص الخاصة به)، وأُنشئت الوحدات `:core:model` و`:core:domain`
+و`:core:source-api` و`:core:data` فارغة. البيانات والمصادر ما زالت في `app`
+حتى R2؛ لا يتغير سلوك التطبيق بهذا النقل.
+
 ### الحقن
 
 `Graph` كائن واحد يُهيّأ في `YomiApplication`، ويُبنى يدويًا. لم يُستخدم Hilt

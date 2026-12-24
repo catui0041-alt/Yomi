@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.yomi.source.mihon.RemoteImageHeaders
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
@@ -380,12 +379,13 @@ fun YCover(
 ) {
     val placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant)
     val context = LocalContext.current
+    val headersFor = LocalImageHeaders.current
     val request = ImageRequest.Builder(context)
         .data(url)
         .apply {
-            // Extension covers can be protected by source headers, exactly like
-            // their chapter images.
-            RemoteImageHeaders.forUrl(url).forEach { (name, value) ->
+            // Remote covers can be protected by source headers, exactly like
+            // their chapter images. The app supplies the lookup.
+            headersFor(url).forEach { (name, value) ->
                 addHeader(name, value)
             }
         }

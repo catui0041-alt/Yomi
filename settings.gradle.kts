@@ -27,6 +27,15 @@ dependencyResolutionManagement {
 
 rootProject.name = "Yomi"
 include(":app")
+
+// Rebuild core (docs/REBUILD_PLAN.md): pure model/policy modules feed an Android
+// data layer and a Compose-only design layer. Dependencies point one way:
+// app -> design, data, domain, source-api, model.
+include(":core:model")
+include(":core:domain")
+include(":core:source-api")
+include(":core:data")
+include(":core:design")
 // Shipped runtime for TachiyomiX-compatible extensions: the API stubs, the
 // network helper and the APK manager. It owns no Yomi model and no UI.
 include(":extensions")

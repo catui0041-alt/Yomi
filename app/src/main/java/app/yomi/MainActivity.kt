@@ -18,9 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
 import app.yomi.data.AppAppearance
+import app.yomi.design.LocalImageHeaders
 import app.yomi.design.LocalMotionScale
 import app.yomi.design.YomiTheme
 import app.yomi.design.systemMotionScale
+import app.yomi.source.mihon.RemoteImageHeaders
 import app.yomi.ui.YomiRoot
 
 class MainActivity : ComponentActivity() {
@@ -42,7 +44,10 @@ class MainActivity : ComponentActivity() {
             // One read of the system animation preference, provided to every
             // animated component. Zero means the app does not animate at all.
             val motionScale = remember { systemMotionScale(this) }
-            CompositionLocalProvider(LocalMotionScale provides motionScale) {
+            CompositionLocalProvider(
+                LocalMotionScale provides motionScale,
+                LocalImageHeaders provides { url -> RemoteImageHeaders.forUrl(url) },
+            ) {
                 YomiTheme(darkTheme = darkTheme) {
                     Surface(
                         modifier = Modifier.fillMaxSize().testTag("app-surface"),

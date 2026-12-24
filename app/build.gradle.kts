@@ -127,6 +127,10 @@ dependencies {
 
     implementation(libs.coil.compose)
 
+    // Design system lives in its own Compose-only module. Its package stays
+    // app.yomi.design so screens keep importing the same names.
+    implementation(project(":core:design"))
+
     // Extension runtime: TachiyomiX 1.6 stubs, the network helper and the APK
     // manager. Kept in its own module so no `eu.kanade.*` type can leak into
     // the UI or the Room entities.
