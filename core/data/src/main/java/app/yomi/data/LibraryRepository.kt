@@ -19,6 +19,21 @@ class LibraryRepository(
 
     fun observeLibraryEntries(): Flow<List<LibraryEntry>> = dao.observeLibraryEntries()
 
+    /**
+     * One keyset page of the shelf. Pass the last id of the previous page; a
+     * non-positive limit returns nothing instead of asking SQLite for `LIMIT 0`
+     * semantics by accident. Pages stay stable while titles are added or removed.
+     */
+    suspend fun libraryPage(afterId: Long = 0L, limit: Int = DEFAULT_PAGE_SIZE): List<LibraryEntry> {
+        if (limit <= 0) return emptyList()
+        return dao.libraryEntriesPage(afterId, limit.coerceAtMost(MAX_PAGE_SIZE))
+    }
+
+    companion object {
+        const val DEFAULT_PAGE_SIZE = 60
+        const val MAX_PAGE_SIZE = 500
+    }
+
     fun observeRecent(): Flow<List<MangaEntity>> = dao.observeRecent()
 
     fun observeHistory(): Flow<List<MangaEntity>> = dao.observeHistory()

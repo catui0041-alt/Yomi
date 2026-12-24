@@ -9,14 +9,14 @@ import kotlin.math.min
  * [scale] is applied on top of that fit. Offsets are pixels from the fitted page's centre, so a
  * page that does not fill the frame cannot be dragged into the empty margin.
  */
-internal data class ReaderZoom(
+data class ReaderZoom(
     val scale: Float = 1f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
 )
 
-internal const val READER_MIN_ZOOM = 1f
-internal const val READER_MAX_ZOOM = 4f
+const val READER_MIN_ZOOM = 1f
+const val READER_MAX_ZOOM = 4f
 
 /**
  * The frame a page is drawn into and the image's intrinsic size.
@@ -24,7 +24,7 @@ internal const val READER_MAX_ZOOM = 4f
  * [contentWidth]/[contentHeight] are zero until the image has decoded. In that case the viewport
  * is used as the content, which still gives sane pan limits instead of a frozen page.
  */
-internal data class ReaderZoomFrame(
+data class ReaderZoomFrame(
     val viewportWidth: Float,
     val viewportHeight: Float,
     val contentWidth: Float = 0f,
@@ -44,7 +44,7 @@ private fun panLimit(displayed: Float, viewport: Float, scale: Float): Float =
     ((displayed * scale) - viewport).coerceAtLeast(0f) / 2f
 
 /** Size of [contentWidth] x [contentHeight] after a centre Fit into the viewport. */
-internal fun fittedSize(
+fun fittedSize(
     contentWidth: Float,
     contentHeight: Float,
     viewportWidth: Float,
@@ -69,7 +69,7 @@ internal fun fittedSize(
  * added. Both axes are clamped to the fitted page, so a zoomed-out page never shows a blank edge.
  * Going back to 1x recentres the page immediately.
  */
-internal fun applyReaderZoom(
+fun applyReaderZoom(
     state: ReaderZoom,
     zoomChange: Float,
     panX: Float,
@@ -97,7 +97,7 @@ internal fun applyReaderZoom(
 }
 
 /** Re-applies the bounds after the viewport or the decoded image size changes. */
-internal fun clampReaderZoom(state: ReaderZoom, frame: ReaderZoomFrame): ReaderZoom {
+fun clampReaderZoom(state: ReaderZoom, frame: ReaderZoomFrame): ReaderZoom {
     val scale = state.scale.coerceIn(READER_MIN_ZOOM, READER_MAX_ZOOM)
     if (scale <= READER_MIN_ZOOM) return ReaderZoom()
     val limitX = frame.panLimitX(scale)

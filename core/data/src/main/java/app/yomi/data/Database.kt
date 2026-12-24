@@ -116,6 +116,25 @@ interface YomiDao {
     )
     fun observeLibraryEntries(): Flow<List<LibraryEntry>>
 
+    /**
+     * Keyset page of the shelf, ordered by the immutable row id.
+     *
+     * The caller passes the last id it saw as [afterId] (0 for the first page),
+     * so a library of ten thousand titles is never loaded to draw one screen and
+     * a row that arrives while paging cannot shift the next page's boundary.
+     */
+    @Query(
+        "SELECT m.*, COUNT(c.url) AS totalChapters, " +
+            "COALESCE(SUM(CASE WHEN c.read = 1 THEN 1 ELSE 0 END), 0) AS readChapters, " +
+            "COALESCE(MAX(c.uploadedAt), 0) AS latestChapterAt " +
+            "FROM manga m LEFT JOIN chapter c ON c.mangaId = m.id " +
+            "WHERE m.inLibrary = 1 AND m.id > :afterId " +
+            "GROUP BY m.id " +
+            "ORDER BY m.id ASC " +
+            "LIMIT :limit",
+    )
+    suspend fun libraryEntriesPage(afterId: Long, limit: Int): List<LibraryEntry>
+
     @Query("SELECT * FROM manga WHERE id = :id")
     suspend fun manga(id: Long): MangaEntity?
 

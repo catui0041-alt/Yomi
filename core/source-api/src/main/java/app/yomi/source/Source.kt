@@ -57,46 +57,17 @@ interface PagedSource : Source {
         searchPage(query, page).mangas
 }
 
-/** A title as a source sees it. Domain models live elsewhere; this is the wire shape. */
-data class SManga(
-    val url: String,
-    val title: String,
-    val author: String? = null,
-    val description: String? = null,
-    val coverUrl: String? = null,
-)
-
-data class SChapter(
-    val url: String,
-    val name: String,
-    val number: Float,
-    val uploadedAt: Long = 0L,
-)
-
-/** One readable page. [url] is anything an image loader can resolve. */
-data class SPage(
-    val index: Int,
-    val url: String,
-)
-
 /**
- * Stable 64-bit row id for a title.
- *
- * FNV-1a instead of [String.hashCode]: the latter is 32 bits, so a library of a
- * few thousand titles starts colliding, and a collision here silently merges two
- * different works into one row. The escape is a real NUL separator between the
- * two halves, so no pair of ids and URLs can produce the same key by moving a
- * space or a colon across the boundary.
+ * The pure model types moved to `:core:model` (R2). The aliases keep every
+ * source implementation and caller on the names they already use, while the
+ * data itself no longer lives in the source contract module.
  */
-fun mangaId(sourceId: String, url: String): Long {
-    var hash = -0x340d631b7bdddcdbL
-    val key = "$sourceId\u0000$url"
-    for (char in key) {
-        hash = hash xor char.code.toLong()
-        hash *= 0x100000001b3L
-    }
-    return hash
-}
+typealias SManga = app.yomi.model.Manga
+typealias SChapter = app.yomi.model.Chapter
+typealias SPage = app.yomi.model.Page
+
+/** Kept for callers that still import the id helper from the source package. */
+fun mangaId(sourceId: String, url: String): Long = app.yomi.model.mangaId(sourceId, url)
 
 /**
  * Resolves a source by id, and lists what is installed.

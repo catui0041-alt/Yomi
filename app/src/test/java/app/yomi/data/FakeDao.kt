@@ -32,6 +32,20 @@ internal class FakeDao : YomiDao {
             }
         }
 
+    override suspend fun libraryEntriesPage(afterId: Long, limit: Int): List<LibraryEntry> =
+        mangaRows.values
+            .filter { it.inLibrary && it.id > afterId }
+            .sortedBy { it.id }
+            .take(limit)
+            .map { manga ->
+                val own = chapterRows.values.filter { it.mangaId == manga.id }
+                LibraryEntry(
+                    manga = manga,
+                    totalChapters = own.size,
+                    readChapters = own.count { it.read },
+                )
+            }
+
     override fun observeRecent(): Flow<List<MangaEntity>> =
         libraryFlow.map { list -> list.filter { !it.inLibrary } }
 
