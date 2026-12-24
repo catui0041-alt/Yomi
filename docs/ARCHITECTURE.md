@@ -32,11 +32,14 @@ design/    رموز وثيم ومكوّنات — لا يعرف data ولا sour
 الاعتماد أحادي الاتجاه: `ui → data → source`. لا يعرف `source` شيئًا عن Room،
 ولا يعرف `design` شيئًا عن أي منهما.
 
-**R1 (2026-12-24):** ضمن إعادة البناء في [`REBUILD_PLAN.md`](REBUILD_PLAN.md)،
-انتقل نظام التصميم إلى الوحدة `:core:design` (نفس حزمة `app.yomi.design`،
-وموارد النص الخاصة به)، وأُنشئت الوحدات `:core:model` و`:core:domain`
-و`:core:source-api` و`:core:data` فارغة. البيانات والمصادر ما زالت في `app`
-حتى R2؛ لا يتغير سلوك التطبيق بهذا النقل.
+**R1–R2 (2026-12-24، قيد التحقق على CI):** ضمن إعادة البناء في
+[`REBUILD_PLAN.md`](REBUILD_PLAN.md)، انتقل نظام التصميم إلى `:core:design`
+(نفس حزمة `app.yomi.design` وموارد نصه)، وعقد المصادر النقية إلى
+`:core:source-api` (`app.yomi.source`: `Source`, `Paging`, `GlobalSearch`)،
+وقواعد القارئ النقية إلى `:core:domain` (`Spreads`, `ReaderTap`)، وطبقة
+Room والمستودعات والنسخ والرفّ إلى `:core:data` (نفس حزمة `app.yomi.data`).
+تبقى في `app`: الشاشات، `Graph`، تنفيذات المصادر، التنزيل، و`ChapterNews`.
+`:core:model` ما زال فارغًا، ولم يُعَد بناء المستودعات ولا الواجهة بعد.
 
 ### الحقن
 

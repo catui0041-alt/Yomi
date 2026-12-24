@@ -127,9 +127,13 @@ dependencies {
 
     implementation(libs.coil.compose)
 
-    // Design system lives in its own Compose-only module. Its package stays
-    // app.yomi.design so screens keep importing the same names.
+    // Rebuild core (docs/REBUILD_PLAN.md): the design system, the pure source
+    // contract and policies, and the Room/repository layer live in core
+    // modules with their package names unchanged, so app code keeps its imports.
     implementation(project(":core:design"))
+    implementation(project(":core:domain"))
+    implementation(project(":core:source-api"))
+    implementation(project(":core:data"))
 
     // Extension runtime: TachiyomiX 1.6 stubs, the network helper and the APK
     // manager. Kept in its own module so no `eu.kanade.*` type can leak into
