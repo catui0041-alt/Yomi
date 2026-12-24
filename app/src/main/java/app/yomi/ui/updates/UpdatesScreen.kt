@@ -252,6 +252,11 @@ fun UpdatesScreen(
 
             groups.isEmpty() -> item {
                 val canCheck = titles.isNotEmpty()
+                val checkAction: (() -> Unit)? = if (canCheck) {
+                    { checkAll() }
+                } else {
+                    null
+                }
                 YEmptyState(
                     title = stringResource(R.string.updates_empty_title),
                     body = stringResource(R.string.updates_empty_body),
@@ -261,11 +266,7 @@ fun UpdatesScreen(
                     } else {
                         null
                     },
-                    onAction = if (canCheck) {
-                        { checkAll() }
-                    } else {
-                        null
-                    },
+                    onAction = checkAction,
                 )
             }
 

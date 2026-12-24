@@ -43,8 +43,10 @@ jobs:
 
       - name: Unit tests
         run: |
-          sh gradlew :app:testReleaseUnitTest --console=plain
+          sh gradlew :core:domain:test :core:data:testReleaseUnitTest :app:testReleaseUnitTest --console=plain
           python3 tools/ci_test_report.py app/build/test-results/testReleaseUnitTest
+          python3 tools/ci_test_report.py core/domain/build/test-results/test
+          python3 tools/ci_test_report.py core/data/build/test-results/testReleaseUnitTest
           echo "EXIT=0"
 
       # The emulator journeys are manual-only, but their sources must keep
@@ -57,7 +59,10 @@ jobs:
 
       - name: Summarize unit tests
         if: always()
-        run: python3 tools/ci_test_report.py --summary "Unit tests (release)" app/build/test-results/testReleaseUnitTest
+        run: |
+          python3 tools/ci_test_report.py --summary "Unit tests (release)" app/build/test-results/testReleaseUnitTest
+          python3 tools/ci_test_report.py --summary "Domain tests" core/domain/build/test-results/test
+          python3 tools/ci_test_report.py --summary "Data tests" core/data/build/test-results/testReleaseUnitTest
 
       - name: Upload test report
         if: always()

@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 
 /** أحدث وقت رفع بين فصول العنوان؛ صفر عندما لا يذكر المصدر تاريخًا. */
-internal fun latestChapterUpload(chapters: List<ChapterEntity>): Long =
+fun latestChapterUpload(chapters: List<ChapterEntity>): Long =
     chapters.maxOfOrNull { it.uploadedAt } ?: 0L
 
 /**
@@ -28,14 +28,14 @@ internal fun latestChapterUpload(chapters: List<ChapterEntity>): Long =
  * التاريخ صفر لا يسبق شيئًا: الرفّ المحلي الذي لا يعرف تاريخ رفع لا يحصل على
  * شارة أبدًا، بدل أن يدّعيها على كل إعادة فحص.
  */
-internal fun hasNewChapters(latestUpload: Long, unreadChapters: Int, seenAt: Long): Boolean =
+fun hasNewChapters(latestUpload: Long, unreadChapters: Int, seenAt: Long): Boolean =
     seenAt > 0L && unreadChapters > 0 && latestUpload > seenAt
 
 /**
  * The visited marker only moves forward. A slow refresh that returns an older
  * upload date must not reopen news the reader already saw.
  */
-internal fun nextSeen(current: Long, uploadedAt: Long): Long =
+fun nextSeen(current: Long, uploadedAt: Long): Long =
     if (uploadedAt > current) uploadedAt else current
 
 /**

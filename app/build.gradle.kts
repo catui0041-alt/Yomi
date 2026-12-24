@@ -134,6 +134,8 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:source-api"))
     implementation(project(":core:data"))
+    // The source contract aliases the pure model types, so app code needs them too.
+    implementation(project(":core:model"))
 
     // Extension runtime: TachiyomiX 1.6 stubs, the network helper and the APK
     // manager. Kept in its own module so no `eu.kanade.*` type can leak into

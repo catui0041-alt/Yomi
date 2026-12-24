@@ -16,8 +16,6 @@ kotlin {
 }
 
 dependencies {
-    // `api`: the source contract's public types (SManga/SChapter/SPage) are
-    // aliases of the pure model, so consumers need the model on their classpath.
-    api(project(":core:model"))
+    implementation(project(":core:model"))
     implementation(libs.kotlinx.coroutines.core)
 }

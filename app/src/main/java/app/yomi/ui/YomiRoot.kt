@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -148,7 +147,7 @@ fun YomiRoot(darkTheme: Boolean, onSystemBarTheme: (Boolean) -> Unit) {
     val destinations = listOf(
         YNavItem(stringResource(R.string.tab_library), Icons.Outlined.Collections),
         YNavItem(stringResource(R.string.tab_browse), Icons.Outlined.Explore),
-        YNavItem(stringResource(R.string.tab_updates), Icons.Outlined.NewReleases),
+        YNavItem(stringResource(R.string.tab_updates), Icons.Outlined.History),
         YNavItem(stringResource(R.string.tab_more), Icons.Outlined.Tune),
     )
 

@@ -32,14 +32,21 @@ design/    رموز وثيم ومكوّنات — لا يعرف data ولا sour
 الاعتماد أحادي الاتجاه: `ui → data → source`. لا يعرف `source` شيئًا عن Room،
 ولا يعرف `design` شيئًا عن أي منهما.
 
-**R1–R2 (2026-12-24، قيد التحقق على CI):** ضمن إعادة البناء في
+**إعادة البناء R1–R8 (2026-12-24، محليًا — ينتظر التحقق على CI):** ضمن
 [`REBUILD_PLAN.md`](REBUILD_PLAN.md)، انتقل نظام التصميم إلى `:core:design`
-(نفس حزمة `app.yomi.design` وموارد نصه)، وعقد المصادر النقية إلى
-`:core:source-api` (`app.yomi.source`: `Source`, `Paging`, `GlobalSearch`)،
-وقواعد القارئ النقية إلى `:core:domain` (`Spreads`, `ReaderTap`)، وطبقة
-Room والمستودعات والنسخ والرفّ إلى `:core:data` (نفس حزمة `app.yomi.data`).
-تبقى في `app`: الشاشات، `Graph`، تنفيذات المصادر، التنزيل، و`ChapterNews`.
-`:core:model` ما زال فارغًا، ولم يُعَد بناء المستودعات ولا الواجهة بعد.
+(نفس حزمة `app.yomi.design` وموارد نصه)، والنماذج النقية `Manga`/`Chapter`/
+`Page` إلى `:core:model`، وعقد المصادر إلى `:core:source-api` (الأسماء
+`SManga`/`SChapter`/`SPage` typealias للنماذج)، وقواعد القارئ والتنزيل النقية
+(`Spreads`, `ReaderTap`, `ReaderZoom`, `DownloadPlan`) مع اختبارات JVM إلى
+`:core:domain`، وطبقة Room والمستودعات والنسخ والرفّ و`ChapterNews` و
+`LibraryUpdater` إلى `:core:data` (نفس حزمة `app.yomi.data`).
+تبقى في `app`: الشاشات، `Graph`، تنفيذات المصادر، التنزيل، و`MangaCard`/
+`MangaRow`. قواعد `LibrarySort` و`ChapterSelection` تبقى في `:core:data`
+لأنها تعمل على كيانات Room؛ فصلها إلى `:core:domain` يحتاج نماذج وسيطة غير
+مضافة بعد. مخطط Room صار **4** (تصنيفات + عضوية)، والنسخ الاحتياطي صار
+**صيغة 2** ويقرأ صيغة 1. `LibraryScreen` ما زالت تراقب كل صفوف المكتبة؛
+`LibraryRepository.libraryPage` يوفّر ترقيم keyset مختبَرًا لكن الشاشة لم
+تنتقل إليه بعد. لا سجل CI لهذه التغييرات ولا APK موقّع جديد بعد.
 
 ### الحقن
 
