@@ -58,7 +58,8 @@ variables ← Actions (أو `gh secret set`):
    apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
    ```
 
-   ولا ترفع الأثر `yomi-release-apk` إلا بعد نجاح التحقق.
+   ولا ترفع أثر `Yomi-release.apk` إلا بعد نجاح التحقق، ثم تضيف رابط التنزيل
+   وحجم الملف وبصمتَي SHA-256 إلى صفحة Summary الخاصة بالتشغيل.
 
 AGP 9 لا ينشئ اختبارات host لغير build type المختبر افتراضيًا. لذلك
 `gradle.properties` يضبط:
@@ -95,9 +96,13 @@ run [`40086932160`](https://github.com/PanditJi-9/yomi/actions/runs/40086932160)
 لتنزيل الإصدار الموقّع:
 
 ```bash
-gh run download <run-id> -n yomi-release-apk -D /tmp/yomi-release
+gh run download <run-id> -n Yomi-release.apk -D /tmp/yomi-release
 apksigner verify --print-certs /tmp/yomi-release/app-release.apk
 ```
+
+يمكن أيضًا تنزيله من صفحة تشغيل Actions: قسم **Artifacts** ←
+`Yomi-release.apk`، أو من الرابط المباشر في **Summary** التشغيل. (التشغيلات
+التاريخية قبل هذا التغيير استخدمت اسم الأثر `yomi-release-apk`.)
 
 ## عند الدوران أو الفقدان
 

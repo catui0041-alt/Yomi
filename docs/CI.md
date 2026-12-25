@@ -58,7 +58,9 @@ GitHub، لا على الهاتف.
    - `unit-test-report` — تقرير HTML لاختبارات الوحدة.
    - `room-schemas` — مخططات Room المصدَّرة، تُراجع وتُلتزم عند تغيير قاعدة
      البيانات.
-   - `yomi-release-apk` — APK الموقّع النهائي.
+   - `Yomi-release.apk` — APK الموقّع النهائي (كان اسمه `yomi-release-apk` قبل
+     تحديث ظهور الأثر؛ الملخص `Summary` لكل تشغيل يعرض رابط تنزيله وحجمه
+     وبصمتَي SHA-256 للملف والشهادة).
    - `release-r8-mapping` — خريطة R8 لفك رموز الأعطال.
    - `release-notes` — ملاحظات الإصدار من الالتزامات، من سير `release-notes.yml`.
 

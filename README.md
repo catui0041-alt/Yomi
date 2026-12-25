@@ -175,7 +175,7 @@
 | الوظيفة | ما تفعله | الأثر |
 |---|---|---|
 | Unit tests (release) | `:core:domain:test` و`:core:data:testReleaseUnitTest` و`:app:testReleaseUnitTest` + تقارير XML، وترجمة مصادر `androidTest` بلا تشغيلها | `unit-test-report`، `room-schemas` |
-| Signed release APK (R8) | بناء الإصدار ثم `apksigner verify` | `yomi-release-apk`، `release-r8-mapping` |
+| Signed release APK (R8) | بناء الإصدار ثم `apksigner verify` | `Yomi-release.apk` مع رابط في Summary التشغيل، `release-r8-mapping` |
 
 نسخة debug لا تُبنى ولا تُرفع. APK الإصدار يجب أن يكون موقّعًا بمفتاح المشروع
 المحفوظ في GitHub Secrets؛ التفاصيل في [`docs/SIGNING.md`](docs/SIGNING.md).
@@ -197,7 +197,7 @@ gh workflow run build.yml --ref main
 gh run list --limit 3
 gh run watch <run-id> --exit-status
 gh run view <run-id> --log
-gh run download <run-id> -n yomi-release-apk -D /tmp/yomi-release
+gh run download <run-id> -n Yomi-release.apk -D /tmp/yomi-release
 ```
 
 لا تنتظر التشغيل واقفًا: أطلق العمل وواصل التعديل، ثم اقرأ السجل. لا يُعلن
@@ -205,8 +205,9 @@ gh run download <run-id> -n yomi-release-apk -D /tmp/yomi-release
 
 ## التثبيت
 
-نزّل أثر `yomi-release-apk` من CI، وفكّ ضغطه، ثم ثبّت `app-release.apk` من مدير
-الملفات. إن توفر adb على حاسوب آخر:
+من صفحة تشغيل Actions افتح قسم **Artifacts** ونزّل `Yomi-release.apk` (أو من
+الرابط المباشر في **Summary** التشغيل)، أو `gh run download <run-id> -n
+Yomi-release.apk`، ثم فكّ ضغطه وثبّت `app-release.apk` من مدير الملفات. إن توفر adb على حاسوب آخر:
 
 ```bash
 adb install -r app-release.apk
