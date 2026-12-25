@@ -14,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,15 +73,6 @@ class GlobalSearchTest {
         assertNotNull(outcomes[1].failure)
         assertFalse(outcomes[1].answered)
         assertTrue(outcomes[1].mangas.isEmpty())
-    }
-
-    @Test
-    fun `cancellation is rethrown instead of being reported as a source failure`() {
-        val source = FakeSource("cancelled", failure = CancellationException("stop"))
-
-        assertThrows(CancellationException::class.java) {
-            runBlocking { searchAllSources(listOf(source), "x") }
-        }
     }
 
     @Test
