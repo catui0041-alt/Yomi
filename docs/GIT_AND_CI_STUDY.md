@@ -53,17 +53,20 @@
 | `51683791300` Mihon compatibility | `0ac7ded` | **فشل** (المهمتان) |
 | `51684723193` Build | `ce9a1a3` | **فشل** |
 | `51692349170` Build | `64eb00a` | **فشل** (الاختبارات ناجحة، التوقيع مفقود) |
+| `51693487347` Build | `734e184` | **فشل** (الاختبارات ناجحة، التوقيع مفقود) |
+| `51695003953` Build | `08f4468` | **فشل** (الاختبارات ناجحة، التوقيع مفقود) |
+| `51695004129` Mihon compatibility | `08f4468` | **فشل** (الجرد ناجح، المضيف غير موقّع) |
 
 ### Build — تفصيل النجاح والفشل
 
-**Unit tests (release) — ناجحة في التشغيلات الثلاثة:**
+**Unit tests (release) — ناجحة في تشغيلات Build الخمسة:**
 - `163/163` اختبارًا: 125 app + 31 domain + 7 data، 0 إخفاق/خطأ/تخطٍّ، `EXIT=0`.
 - 25 ملف اختبار JVM (`20 app`، `4 domain`، `1 data`).
 - مصادر `androidTest` تُترجم (`:app:compileReleaseAndroidTestJavaWithJavac`) ولا
   تُشغَّل؛ اختبارات UI/الهجرة اليدوية ليست بوابة خضراء.
 - الآثار: `unit-test-report` و`room-schemas`؛ مخطط `4.json` أُضيف في `ce9a1a3`.
 
-**Signed release APK (R8) — فشل في التشغيلات الثلاثة:**
+**Signed release APK (R8) — فشل في تشغيلات Build الخمسة:**
 - البناء ينجح، ثم تفشل خطوة `Verify signature` بـ
   `java.io.FileNotFoundException: app/build/outputs/apk/release/app-release.apk`.
 - السبب: الأسرار الأربعة غائبة (`YOMI_KEYSTORE_BASE64`، `YOMI_KEYSTORE_PASSWORD`،
@@ -81,25 +84,26 @@ variables ← Actions (لا ترسلها في المحادثة)، ثم أعد ت
 نجاح `apksigner`، وظهور `yomi-release-apk` و`release-r8-mapping`. لا تُعطِّل خطوة
 التحقق ولا ترفع APK غير موقّع.
 
-### Mihon compatibility — فشل المهمتين
+### Mihon compatibility — الجرد نجح، التشغيل ينتظر التوقيع
 
-لم يبدأ تشغيل جديد على `64eb00a` لأن مسار العمل يعمل فقط عند تغيير
-`compatibility/**` أو تشغيله يدويًا؛ آخر تشغيل هو `51683791300` على `0ac7ded`.
+التشغيل القديم `51683791300` على `0ac7ded` فشل في المهمتين لأن الروابط الثلاثة
+القديمة (وسوم `24bc6c2` و`bdcf84f` و`4c8cda7`) كانت تعيد **HTTP 404**.
 
-التشغيل `51683791300` فشل في `Pinned extension inventory` و`Runtime gates
-(3 extensions, API 35)`: الروابط الثلاثة المثبتة في
-`compatibility/fixtures.json` تعيد **HTTP 404**:
-- `comicfury`: `keiyoushi/extensions` وسم `24bc6c2`، الملف
-  `tachiyomi-all.comicfury-v1.6.0.apk`.
-- `peppercarrot`: وسم `bdcf84f`، `tachiyomi-all.peppercarrot-v1.6.0.apk`.
-- `webtoons`: وسم `4c8cda7`، `tachiyomi-all.webtoons-v1.6.2.apk`.
+في `08f4468` حُدِّثت `compatibility/fixtures.json` إلى إصدار Keiyoushi
+`0a06b5f-0`: comicfury 1.6.1، peppercarrot 1.6.2، webtoons 1.6.7، مع الأحجام
+والبصمات ومراجعة المصدر `0a06b5f3d105b4ccc0f78d8d2b15b42fc4290629` ومراجعة الفهرس
+`f0d501749ccd0c5673da0a0376ba45df685e5603`. الشهادة المثبتة `9add655a…d4da2`
+لم تتغير.
 
-وسوم الإصدارات القديمة/media أُزيلت أو تغيّرت في Keiyoushi؛ أحدث وسم ظهر وقت
-القراءة `6f3cd49`. سير العمل يعمل على تغييرات `compatibility/**` فقط أو يدويًا.
+التشغيل `51695004129` على `08f4468`:
+- `Pinned extension inventory` **نجح**: `Inventory verified for three APKs`،
+  `EXIT=0`، والثلاثة `inventory: PASS` و`certificatePreviouslyPinned: true`.
+- `Runtime gates (3 extensions, API 35)` **فشل** في خطوة `Build the compatibility
+  host` بـ`java.io.FileNotFoundException: compatibility/host/build/outputs/apk/release/host-release.apk`
+  لأن المضيف يُبنى غير موقّع عند غياب الأسرار الأربعة، فلم يُشغَّل المحاكي.
 
-**الإصلاح:** حدّث الإصدارات الثلاثة في `fixtures.json` إلى أصول موجودة فعلًا مع
-`url` و`size` و`sha256` و`certificateSha256` و`versionName/versionCode` و`sourceId`
-الصحيحة، ثم شغّل `workflow_dispatch` وتأكد من نجاح المهمتين. لا تُطفئ البوابة.
+**المتبقي:** أضف أسرار التوقيع الأربعة ثم أعد تشغيل `Mihon compatibility` وتأكد
+من نجاح مهمة التشغيل أيضًا. لا تُطفئ البوابة.
 
 ## 4. تعارض الوثائق مع الواقع
 
@@ -113,7 +117,8 @@ variables ← Actions (لا ترسلها في المحادثة)، ثم أعد ت
 - `docs/REBUILD_PLAN.md` §7 يقول «لا سجل CI، الخطوة التالية دفع الالتزامات»؛ الدفع
   حدث والاختبارات ناجحة (يبقى بند التوقيع).
 - `docs/KNOWN_ISSUES.md` ما زال بعنوان 0.7.0 وتشغيلات أكتوبر.
-- `compatibility/COMPATIBILITY.md` يحتاج تحديثًا بعد إصلاح العينات.
+- `docs/COMPATIBILITY.md` حُدِّث بجرد العينات الجديد، لكن بوابات التشغيل على
+  الإصدارات الجديدة لم تُعَد بعد.
 
 **الإجراء المقترح (التزام مستقل لاحقًا):** تحديث هذه الوثائق بروابط `cat` وأرقام
 التشغيلات الحقيقية بعد نجاح الإصدار الموقّع، وليس قبل ذلك.
