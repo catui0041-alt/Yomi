@@ -75,8 +75,11 @@ GitHub، لا على الهاتف.
 عند `Verify signature` بـ`FileNotFoundException: app-release.apk` لأن أسرار
 التوقيع الأربعة غير مضافة؛ لا يُرفع APK غير موقّع، لكن `release-r8-mapping`
 و`room-schemas` و`unit-test-report` رُفعت. تشغيل `Mihon compatibility`
-`51720785547` على `f3aead4` فشل عند بناء المضيف الموقّع لنفس سبب الأسرار. K4
-يُتحقق منه في تشغيل لاحق لـ`release-notes.yml` بعد الدفع.
+`51720785547` على `f3aead4` فشل عند بناء المضيف الموقّع لنفس سبب الأسرار. K4:
+Build `51722760919` على `760b813` أعاد `218/218` و`3/3` هجرة و`EXIT=0` ورفع
+`release-r8-mapping`، ونجح `release-notes` في التشغيل
+[`51722835110`](https://github.com/catui0041-alt/Yomi/actions/runs/51722835110)
+ورفع أثر `release-notes` (475 بايت) لالتزام `760b813` (النطاق `f3aead4..760b813`).
 
 تشغيل تحقق تاريخي (0.7.0 على المستودع السابق):
 [`40195854437`](https://github.com/PanditJi-9/yomi/actions/runs/40195854437)

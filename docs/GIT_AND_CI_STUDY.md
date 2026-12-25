@@ -157,8 +157,11 @@ variables ← Actions (لا ترسلها في المحادثة)، ثم أعد ت
   `androidTest`، ورفع `release-r8-mapping` (3,115,311 بايت) و`room-schemas`.
   التثبيت بـSHA كامل و`permissions`/`concurrency` وخريطة R8 تُرفع حتى عند فشل
   التوقيع.
-- **K4:** KNOWN_ISSUES بصيغة مفتوحة فقط + `tools/release_notes.py` وسير
-  `.github/workflows/release-notes.yml`؛ تحقق تشغيله يُقرأ من Actions بعد الدفع.
+- **K4:** `760b813`؛ KNOWN_ISSUES بصيغة مفتوحة فقط + `tools/release_notes.py` وسير
+  `.github/workflows/release-notes.yml`. التشغيل `51722760919` على `760b813`:
+  **218/218** اختبارًا و**3/3** للهجرة، `EXIT=0`، و`release-r8-mapping` مرفوع.
+  التشغيل `51722835110` (`release-notes`) نجح ورفع أثر `release-notes` (475 بايت)
+  للالتزام `760b813` من `f3aead4`، مع رابط التشغيل في الملاحظات.
 - **ما زال مفتوحًا:** مهمة الإصدار الموقّع تفشل عند `Verify signature` لغياب
   أسرار التوقيع الأربعة (لا APK موقّع)، ومهمة المحاكي تفشل للسبب نفسه؛ لذلك
   يبقى `KI-01` و`KI-02` مفتوحين ولا يُغلق R8 نهائيًا.
