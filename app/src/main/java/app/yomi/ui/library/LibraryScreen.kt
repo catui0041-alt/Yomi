@@ -179,7 +179,7 @@ fun LibraryScreen(
 
     val sourceOptions = remember(entries, sources) {
         entries.map { it.manga.sourceId }.distinct()
-            .map { id -> id to (sources.byId(id)?.name ?: id) }
+            .map { id -> id to (sources.firstOrNull { it.id == id }?.name ?: id) }
             .sortedBy { it.second.lowercase() }
     }
     val sourceIds = remember(sourceOptions) { sourceOptions.map { it.first }.toSet() }
@@ -1000,7 +1000,7 @@ private fun ShelfItem(
     val source = remember(entry.manga.sourceId, sources) {
         sourceLabel(
             sourceId = entry.manga.sourceId,
-            fallback = sources.byId(entry.manga.sourceId)?.name ?: entry.manga.sourceId,
+            fallback = sources.firstOrNull { it.id == entry.manga.sourceId }?.name ?: entry.manga.sourceId,
         )
     }
     val total = entry.totalChapters

@@ -231,7 +231,7 @@ fun ReaderScreen(
             return@LaunchedEffect
         }
 
-        val source = sources.byId(title.sourceId)
+        val source = sources.firstOrNull { it.id == title.sourceId }
         if (source == null) {
             error = context.getString(R.string.reader_source_missing, title.sourceId)
             return@LaunchedEffect

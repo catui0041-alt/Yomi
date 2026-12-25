@@ -183,7 +183,7 @@ fun MangaScreen(
             refreshNote = null
             refreshError = null
             try {
-                val source = sources.byId(title.sourceId)
+                val source = sources.firstOrNull { it.id == title.sourceId }
                     ?: error(context.getString(R.string.reader_source_missing, title.sourceId))
                 val incoming = withContext(Dispatchers.IO) {
                     source.chapters(

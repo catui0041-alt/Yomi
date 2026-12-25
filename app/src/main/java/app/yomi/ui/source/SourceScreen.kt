@@ -85,7 +85,7 @@ fun SourceScreen(
     val scope = rememberCoroutineScope()
     val extensionRevision by Graph.extensionRevision.collectAsState()
     val sources = remember(extensionRevision) { Graph.sources().all() }
-    val source = remember(sourceId, sources) { sources.byId(sourceId) }
+    val source = remember(sourceId, sources) { sources.firstOrNull { it.id == sourceId } }
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
 
