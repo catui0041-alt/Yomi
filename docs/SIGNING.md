@@ -12,8 +12,16 @@
 ## أين المفتاح؟
 
 المفتاح الخاص **ليس في git** ولا في أي ملف داخل المستودع. `.gitignore` يحجب
-`*.jks` و`*.keystore` و`keystore.properties`. المفتاح وكلماته محفوظة في
-GitHub Actions secrets لهذا المستودع:
+`*.jks` و`*.keystore` و`keystore.properties`.
+
+**الحالة المتحققة في 2026-12-25:** الأسرار الأربعة **غير مضافة** إلى المستودع
+الحالي `catui0041-alt/Yomi` (`gh secret list` فارغ)؛ لذلك تفشل مهمة الإصدار
+الموقّع عند `Verify signature` بغياب `app-release.apk`، وتفشل مهمة المحاكي في
+`compatibility.yml` عند بناء المضيف الموقّع. لا يوجد APK موقّع جديد حتى تُضاف.
+أضفها من Settings ← Secrets and variables ← Actions (أو `gh secret set`) دون
+إرسال قيمها في المحادثة أو السجلات:
+
+الأسماء والقيم المطلوبة في GitHub Actions secrets لهذا المستودع:
 
 | Secret | المحتوى |
 |---|---|
@@ -32,8 +40,8 @@ GitHub Actions secrets لهذا المستودع:
 
 لا يُبنى على الهاتف. عند كل `push` إلى `main`:
 
-1. وظيفة `Unit tests (release)` تشغّل `:app:testReleaseUnitTest` وترفع تقرير
-   الاختبارات. لا تبني APK debug.
+1. وظيفة `Unit tests (release)` تشغّل `:core:domain:test` و`:core:data:testReleaseUnitTest`
+   و`:app:testReleaseUnitTest` وترفع تقرير الاختبارات. لا تبني APK debug.
 2. وظيفة `Signed release APK (R8)` تفكّ الـkeystore، تشغّل
    `:app:assembleRelease`، ثم تتحقق بـ:
 
@@ -52,8 +60,10 @@ android.onlyEnableUnitTestForTheTestedBuildType=false
 
 فتعمل `testReleaseUnitTest` بلا بناء APK debug.
 
-التحقق الفعلي: run
-[`40086932160`](https://github.com/PanditJi-9/yomi/actions/runs/40086932160)
+في المستودع الحالي `catui0041-alt/Yomi` لم ينجح بناء موقّع بعد؛ السبب غياب
+الأسرار الأربعة أعلاه. التشغيلات التالية تاريخية (على المستودع السابق):
+
+run [`40086932160`](https://github.com/PanditJi-9/yomi/actions/runs/40086932160)
 على `63e861e`، أثر بحجم **2,597,341 بايت (2.48 MiB)**، وشهادة V2 SHA-256
 `4be8d147371101beae7c2502b1d51a4630cc835339f530f6f6ab432324fab309`.
 
