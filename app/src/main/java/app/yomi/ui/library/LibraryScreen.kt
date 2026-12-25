@@ -997,12 +997,10 @@ private fun ShelfItem(
 ) {
     val extensionRevision by Graph.extensionRevision.collectAsState()
     val sources = remember(extensionRevision) { Graph.sources().all() }
-    val source = remember(entry.manga.sourceId, sources) {
-        sourceLabel(
-            sourceId = entry.manga.sourceId,
-            fallback = sources.firstOrNull { it.id == entry.manga.sourceId }?.name ?: entry.manga.sourceId,
-        )
-    }
+    val source = sourceLabel(
+        sourceId = entry.manga.sourceId,
+        fallback = sources.firstOrNull { it.id == entry.manga.sourceId }?.name ?: entry.manga.sourceId,
+    )
     val total = entry.totalChapters
     val read = entry.readChapters
     val progressLabel = if (total > 0) {
