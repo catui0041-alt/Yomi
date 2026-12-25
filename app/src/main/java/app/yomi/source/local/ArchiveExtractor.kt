@@ -112,7 +112,29 @@ internal object ArchiveExtractor {
         var reason: String? = null
 
         try {
-            ZipInputStream(BufferedInputStream(input)).use { zip ->
+            val buffered = BufferedInputStream(input)
+            buffered.mark(4)
+            val header = ByteArray(4)
+            val headerRead = buffered.read(header)
+            buffered.reset()
+            val zipSignature = headerRead == 4 && (
+                (header[0].toInt() == 0x50 && header[1].toInt() == 0x4b &&
+                    ((header[2].toInt() == 0x03 && header[3].toInt() == 0x04) ||
+                        (header[2].toInt() == 0x05 && header[3].toInt() == 0x06)))
+                )
+            if (!zipSignature) {
+                target.deleteRecursively()
+                return ArchiveExtraction(
+                    files = emptyList(),
+                    entries = 0,
+                    images = 0,
+                    bytesWritten = 0,
+                    truncated = false,
+                    reason = REASON_CORRUPT,
+                    failed = true,
+                )
+            }
+            ZipInputStream(buffered).use { zip ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val entry = zip.nextEntry ?: break
