@@ -10,21 +10,24 @@
 رفّه على الجهاز — ثم يتوسّع إلى المصادر البعيدة عبر نظام إضافات مصمّم لذلك.
 
 > **حالة إعادة البناء (2026-12-25):** نُفّذت R1–R8 ثم مراحل K1–K4 ودُفعت إلى
-> `catui0041-alt/Yomi`. أحدث تحقق مقروء (K3): التشغيل
-> [`51720785465`](https://github.com/catui0041-alt/Yomi/actions/runs/51720785465)
-> على `f3aead4`: اختبارات الوحدة **218/218** (180 app + 31 domain + 7 data) بلا
-> إخفاق/خطأ/تخطٍّ و`EXIT=0`، واختبار هجرة Room **3/3**، وترجمة مصادر `androidTest`،
-> ورفع `release-r8-mapping`. أضافت K4 [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md)
-> بصيغة مشكلات مفتوحة فقط ومولّد ملاحظات الإصدار من الالتزامات
-> (`tools/release_notes.py` + `.github/workflows/release-notes.yml`). تحقق K4 في
-> التشغيل [`51722760919`](https://github.com/catui0041-alt/Yomi/actions/runs/51722760919)
-> على `760b813` (`218/218` + `3/3` هجرة، `EXIT=0` و`release-r8-mapping` مرفوع)،
-> ونجح `release-notes` في التشغيل
+> `catui0041-alt/Yomi`. أحدث تحقق مقروء (تدوير شهادة التوقيع): التشغيل
+> [`51724672919`](https://github.com/catui0041-alt/Yomi/actions/runs/51724672919)
+> على `dfd31c4`: اختبارات الوحدة **218/218** (180 app + 31 domain + 7 data) بلا
+> إخفاق/خطأ/تخطٍّ و`EXIT=0`، واختبار هجرة Room **3/3**، ونجح **Signed release
+> APK (R8)** وتحققت بصمة `apksigner` من الشهادة الجديدة
+> (`ff2dd185…6046f`)، وأُرفع `yomi-release-apk` (4,250,106 بايت) و
+> `release-r8-mapping` و`room-schemas` و`unit-test-report`. أضافت K4
+> [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) بصيغة مشكلات مفتوحة فقط ومولّد
+> ملاحظات الإصدار من الالتزامات (`tools/release_notes.py` +
+> `.github/workflows/release-notes.yml`)؛ نجح `release-notes` في التشغيل
 > [`51722835110`](https://github.com/catui0041-alt/Yomi/actions/runs/51722835110)
-> ورفع أثر `release-notes` (475 بايت) لالتزام `760b813`. **المتبقي:**
-> مهمة الإصدار الموقّع ومهمة المحاكي تفشلان عند `Verify signature` لأن أسرار
-> التوقيع الأربعة غير مضافة، فلا APK موقّع جديد؛ وتجربة الجهاز يدوية. التفاصيل
-> وما لم يُنجز في [`docs/REBUILD_PLAN.md`](docs/REBUILD_PLAN.md) §7–§8.
+> ورفع أثر `release-notes` (475 بايت) لالتزام `760b813`. ونجح `Mihon compatibility`
+> [`51726412457`](https://github.com/catui0041-alt/Yomi/actions/runs/51726412457)
+> على `dfd31c4`: الجرد و`Runtime gates` (3 إضافات، API 35) بكل البوابات PASS
+> و`EXIT=0`، وأُرفع `m2-runtime-evidence` (10,189 بايت) و`extension-inventory`
+> (65,697 بايت). **المتبقي:** تجربة الجهاز اليدوية؛ وتوقيع الشهادة الجديد يتطلب
+> إزالة أي تثبيت قديم قبل التثبيت الجديد. التفاصيل وما لم يُنجز في
+> [`docs/REBUILD_PLAN.md`](docs/REBUILD_PLAN.md) §7–§8.
 
 ---
 
@@ -106,17 +109,17 @@
 - المزامنة والإشعارات الدورية، واستيراد نسخ تطبيقات أخرى (لم يقدّم المالك
   ملفاتها؛ المدعوم الآن نسخ Yomi صيغة 1 و2 فقط).
 
-> **التحقق الحالي (إعادة البناء R1–R8 ثم K1–K4)**: أحدث تشغيل مقروء
-> [`51720785465`](https://github.com/catui0041-alt/Yomi/actions/runs/51720785465)
-> على `f3aead4` (K3): اختبارات الوحدة **218/218** (180 app + 31 domain + 7 data)،
+> **التحقق الحالي (إعادة البناء R1–R8 ثم K1–K4 ثم تدوير التوقيع)**: أحدث
+> تشغيل مقروء [`51724672919`](https://github.com/catui0041-alt/Yomi/actions/runs/51724672919)
+> على `dfd31c4`: اختبارات الوحدة **218/218** (180 app + 31 domain + 7 data)،
 > **0** إخفاق/خطأ/تخطٍّ، `EXIT=0`، واختبار هجرة Room **3/3** (`MigrationSchemaTest`)،
-> وترجمة مصادر `androidTest` تنجح، ورُفع أثر `release-r8-mapping`. أُضيف في K4
+> وترجمة مصادر `androidTest` تنجح، ونجح **Signed release APK (R8)** مع
+> `apksigner` بالبصمة الجديدة `ff2dd185…6046f` ورفع `yomi-release-apk`
+> (4,250,106 بايت) و`release-r8-mapping`. أُضيف في K4
 > [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) بصيغة مفتوحة فقط، ومولّد ملاحظات
 > الإصدار `tools/release_notes.py` مع سير `release-notes.yml`؛ التشغيل
-> `51722760919` على `760b813` أعاد `218/218` و`3/3` هجرة و`EXIT=0`، والتشغيل
-> `51722835110` أنتج أثر `release-notes` (475 بايت، التزام `760b813`). مهمة الإصدار
-> الموقّع فشلت عند `Verify signature` لأن أسرار التوقيع غير مضافة، فلا APK موقّع
-> جديد ولا ادعاء بتجربة جهاز/واجهة.
+> `51722835110` أنتج أثر `release-notes` (475 بايت، التزام `760b813`). لا ادعاء
+> بتجربة جهاز/واجهة؛ مهمة `Mihon compatibility` أُعيد تشغيلها في `51726412457`.
 
 > **التحقق التاريخي (0.7.0، على المستودع السابق)**: التشغيل
 > [`40195854437`](https://github.com/PanditJi-9/yomi/actions/runs/40195854437)
@@ -177,11 +180,15 @@
 نسخة debug لا تُبنى ولا تُرفع. APK الإصدار يجب أن يكون موقّعًا بمفتاح المشروع
 المحفوظ في GitHub Secrets؛ التفاصيل في [`docs/SIGNING.md`](docs/SIGNING.md).
 
-**حالة التشغيل الحالي:** مهمة الإصدار الموقّع تفشل عند `Verify signature`
-بـ`FileNotFoundException: app-release.apk` لأن `YOMI_KEYSTORE_BASE64`
-و`YOMI_KEYSTORE_PASSWORD` و`YOMI_KEY_ALIAS` و`YOMI_KEY_PASSWORD` غير مضافة في
-GitHub Secrets، فينتج Gradle ملفًا غير موقّع. لا يُرفع APK غير موقّع ولا تُعطّل
-خطوة التحقق. أضف الأسرار ثم أعد تشغيل `Build`.
+**حالة التشغيل الحالي:** الأسرار الأربعة (`YOMI_KEYSTORE_BASE64`،
+`YOMI_KEYSTORE_PASSWORD`، `YOMI_KEY_ALIAS`، `YOMI_KEY_PASSWORD`) مضافة في
+GitHub Secrets منذ 2026-12-25T04:28Z، ونجح `Signed release APK (R8)` في التشغيل
+[`51724672919`](https://github.com/catui0041-alt/Yomi/actions/runs/51724672919)
+على `dfd31c4` مع تحقق `apksigner` من الشهادة الجديدة ورفع `yomi-release-apk`.
+بعد فقد المفتاح القديم أُصدرت شهادة جديدة (تفاصيلها في
+[`docs/SIGNING.md`](docs/SIGNING.md))؛ أي تثبيت قديم موقّع بالمفتاح القديم يجب
+إزالته قبل تثبيت APK الجديد. أعد تشغيل `Build` أو `Mihon compatibility` عند
+الحاجة من تبويب Actions.
 
 ### يدويًا من الهاتف
 

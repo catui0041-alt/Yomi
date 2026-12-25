@@ -69,17 +69,18 @@ GitHub، لا على الهاتف.
 ويرفض أيضًا تقريرًا فارغًا. في مهمة الإصدار يجب أيضًا أن ينجح `apksigner verify`
 وأن تُطبع بصمة SHA-256 ويُرفع APK الموقّع.
 
-**آخر تشغيل مقروء (2026-12-25):** Build `51720785465` على `f3aead4` (K3):
-`218/218` اختبارًا (180 app + 31 domain + 7 data) و`3/3` لاختبار هجرة Room،
-0 إخفاق/خطأ/تخطٍّ، `EXIT=0`، وترجمة `androidTest` تنجح. مهمة الإصدار الموقّع فشلت
-عند `Verify signature` بـ`FileNotFoundException: app-release.apk` لأن أسرار
-التوقيع الأربعة غير مضافة؛ لا يُرفع APK غير موقّع، لكن `release-r8-mapping`
-و`room-schemas` و`unit-test-report` رُفعت. تشغيل `Mihon compatibility`
-`51720785547` على `f3aead4` فشل عند بناء المضيف الموقّع لنفس سبب الأسرار. K4:
-Build `51722760919` على `760b813` أعاد `218/218` و`3/3` هجرة و`EXIT=0` ورفع
-`release-r8-mapping`، ونجح `release-notes` في التشغيل
-[`51722835110`](https://github.com/catui0041-alt/Yomi/actions/runs/51722835110)
-ورفع أثر `release-notes` (475 بايت) لالتزام `760b813` (النطاق `f3aead4..760b813`).
+**آخر تشغيل مقروء (2026-12-25):** بعد تدوير شهادة التوقيع، Build
+[`51724672919`](https://github.com/catui0041-alt/Yomi/actions/runs/51724672919) على
+`dfd31c4` نجح بالكامل: `218/218` اختبارًا (180 app + 31 domain + 7 data) و`3/3`
+لاختبار هجرة Room و`EXIT=0`، ونجح `Signed release APK (R8)`؛ `apksigner` أعطى
+`ff2dd185de8e06111ba991e778a24495a06e309cca17e37c9537a6133906046f`، ورُفع
+`yomi-release-apk` (4,250,106 بايت) مع `release-r8-mapping` و`room-schemas`
+و`unit-test-report`. ونجح `Mihon compatibility`
+[`51726412457`](https://github.com/catui0041-alt/Yomi/actions/runs/51726412457) على
+`dfd31c4`: الجرد و`Runtime gates` (3 إضافات، API 35) بكل البوابات PASS و`EXIT=0`،
+وأُرفع `m2-runtime-evidence` (10,189 بايت) و`extension-inventory` (65,697 بايت).
+سابقًا K4: Build `51722760919` على `760b813` أعاد `218/218` و`3/3` هجرة و`EXIT=0`،
+ونجح `release-notes` في `51722835110` ورفع أثر `release-notes` (475 بايت).
 
 تشغيل تحقق تاريخي (0.7.0 على المستودع السابق):
 [`40195854437`](https://github.com/PanditJi-9/yomi/actions/runs/40195854437)
@@ -128,8 +129,8 @@ bash tools/ci_m1_ui.sh ar
 - `.github/actions/android-env/action.yml` — الإعداد المشترك (JDK 17، حزم SDK،
   Gradle). تغيير إصدار SDK يُجرى هنا مرة واحدة.
 - `.github/workflows/compatibility.yml` — فحص ثلاثة APK مثبّتة لامتدادات
-  Mihon وبوابة التشغيل M2؛ يستخدم محاكي API 35. الجرد ينجح، وبوابة التشغيل
-  تنتظر أسرار التوقيع لبناء المضيف الموقّع.
+  Mihon وبوابة التشغيل M2؛ يستخدم محاكي API 35. نجح الجرد وبوابة التشغيل في
+  `51726412457` على `dfd31c4` بعد إضافة أسرار التوقيع (كل البوابات PASS و`EXIT=0`).
 - `tools/ci_m1_ui.sh` — يشغَّل اختبارات الواجهة يدويًا ويجمع الأدلة.
 - `tools/ci_test_report.py` — بوابة النتائج وصفحة Summary.
 - `.github/actions/android-env/action.yml` — إعداد JDK/SDK المشترك؛ أفعاله
