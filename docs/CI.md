@@ -8,10 +8,29 @@ GitHub، لا على الهاتف.
 
 | المهمة | ماذا تفعل | ما الذي يعنيه فشلها |
 |---|---|---|
-| **Unit tests (release)** | تشغّل `:core:domain:test` و`:core:data:testReleaseUnitTest` و`:app:testReleaseUnitTest` (اختبارات المنطق النقي: الترتيب، النسخ الاحتياطي، الإعدادات…) على نسخة release، بلا هاتف ولا واجهة. ثم تُصرّف مصادر `androidTest` فقط للتأكد أنها ما زالت تُبنى. | خطأ في المنطق نفسه، أو انكسار في مصادر اختبارات الواجهة اليدوية. |
-| **Signed release APK (R8)** | تبني ملف APK النهائي المصغَّر والموقَّع، وتتحقق من توقيعه بـ`apksigner`، وترفعه مع ملف `mapping.txt`. | التطبيق لا يُبنى أو لا يُوقَّع، وهو الأخطر. |
+| **Unit tests (release)** | تشغّل أولًا `:app:testReleaseUnitTest --tests app.yomi.data.MigrationSchemaTest` للتحقق من هجرات Room مقابل المخططات المصدّرة، ثم `:core:domain:test` و`:core:data:testReleaseUnitTest` و`:app:testReleaseUnitTest` على نسخة release، بلا هاتف ولا واجهة. ثم تُصرّف مصادر `androidTest` فقط للتأكد أنها ما زالت تُبنى. | خطأ في المنطق أو الهجرة نفسها، أو انكسار في مصادر اختبارات الواجهة اليدوية. |
+| **Signed release APK (R8)** | تبني ملف APK النهائي المصغَّر والموقَّع، وتتحقق من توقيعه بـ`apksigner`، وترفعه مع ملف `mapping.txt`. `release-r8-mapping` يُرفع أيضًا عند فشل خطوة التحقق من التوقيع (`if: always()`). | التطبيق لا يُبنى أو لا يُوقَّع، وهو الأخطر. |
 
 نسخة debug لا تُبنى ولا تُرفع. لا تُشغَّل اختبارات المحاكي تلقائيًا.
+
+## ما أضافته K1–K4 إلى CI
+
+- **تثبيت الأفعال:** كل `uses` في `build.yml` و`compatibility.yml` و
+  `.github/actions/android-env/action.yml` مثبتة بـSHA كامل مع تعليق الإصدار
+  (`checkout` v4.4.0، `setup-java` v4.9.1، `upload-artifact` v4.6.2،
+  `gradle/actions/setup-gradle` v4.4.4، `ReactiveCircus` v2). لا وسوم قابلة
+  للتحريك.
+- **صلاحيات وتزامن:** `permissions: contents: read` و`concurrency` بمجموعة لكل
+  فرع، مع إلغاء تشغيل قديم عند دفع أحدث (`compatibility` أُضيف له ذلك في K3).
+- **بوابة الهجرة:** خطوة مستقلة تسبق الاختبارات الكاملة تُشغّل
+  `MigrationSchemaTest`؛ `tools/ci_test_report.py --summary "Room migrations"`
+  يطبع ملخصها في Summary، وفشل أمر Gradle يُفشل المهمة. الاختبار نفسه يفشل إذا
+  أُضيف مخطط Room بلا هجرة مقابلة.
+- **ملاحظات الإصدار:** `.github/workflows/release-notes.yml` يعمل عند دفع وسم
+  `v*` أو يدويًا (`workflow_dispatch` بحقل `tag` وحقل اختياري `previous_tag`).
+  يستدعي `tools/release_notes.py` لتوليد Markdown حتمي من الالتزامات بين
+  الوسمين، مع روابط GitHub للالتزامات والتشغيل الحالي، ويرفعه أثرًا
+  `release-notes` ويضيفه إلى Summary.
 
 ## لماذا أُزيلت Release UI من CI؟
 
@@ -41,6 +60,7 @@ GitHub، لا على الهاتف.
      البيانات.
    - `yomi-release-apk` — APK الموقّع النهائي.
    - `release-r8-mapping` — خريطة R8 لفك رموز الأعطال.
+   - `release-notes` — ملاحظات الإصدار من الالتزامات، من سير `release-notes.yml`.
 
 ## ما الذي يُعتبر نجاحًا
 
@@ -49,13 +69,14 @@ GitHub، لا على الهاتف.
 ويرفض أيضًا تقريرًا فارغًا. في مهمة الإصدار يجب أيضًا أن ينجح `apksigner verify`
 وأن تُطبع بصمة SHA-256 ويُرفع APK الموقّع.
 
-**آخر تشغيل مقروء (2026-12-25):** Build `51696770372` على `61c4e54`:
-`163/163` اختبارًا (125 app + 31 domain + 7 data)، 0 إخفاق/خطأ/تخطٍّ، `EXIT=0`،
-وترجمة `androidTest` تنجح. مهمة الإصدار الموقّع فشلت عند `Verify signature`
-بـ`FileNotFoundException: app-release.apk` لأن أسرار التوقيع الأربعة غير مضافة؛
-لا يُرفع APK غير موقّع. تشغيل `Mihon compatibility` `51695004129` على `08f4468`:
-جرد الامتدادات الثلاثة نجح (`Inventory verified for three APKs`، `EXIT=0`)، ومهمة
-المحاكي فشلت في بناء المضيف الموقّع لنفس سبب الأسرار.
+**آخر تشغيل مقروء (2026-12-25):** Build `51720785465` على `f3aead4` (K3):
+`218/218` اختبارًا (180 app + 31 domain + 7 data) و`3/3` لاختبار هجرة Room،
+0 إخفاق/خطأ/تخطٍّ، `EXIT=0`، وترجمة `androidTest` تنجح. مهمة الإصدار الموقّع فشلت
+عند `Verify signature` بـ`FileNotFoundException: app-release.apk` لأن أسرار
+التوقيع الأربعة غير مضافة؛ لا يُرفع APK غير موقّع، لكن `release-r8-mapping`
+و`room-schemas` و`unit-test-report` رُفعت. تشغيل `Mihon compatibility`
+`51720785547` على `f3aead4` فشل عند بناء المضيف الموقّع لنفس سبب الأسرار. K4
+يُتحقق منه في تشغيل لاحق لـ`release-notes.yml` بعد الدفع.
 
 تشغيل تحقق تاريخي (0.7.0 على المستودع السابق):
 [`40195854437`](https://github.com/PanditJi-9/yomi/actions/runs/40195854437)
@@ -97,7 +118,10 @@ bash tools/ci_m1_ui.sh ar
 
 ## بنية الملفات
 
-- `.github/workflows/build.yml` — المهمتان.
+- `.github/workflows/build.yml` — المهمتان (مع خطوة تحقق الهجرة).
+- `.github/workflows/release-notes.yml` — توليد ملاحظات الإصدار من الالتزامات.
+- `tools/release_notes.py` — مولّد Markdown حتمي من `git log` بروابط الالتزامات
+  وتشغيل CI.
 - `.github/actions/android-env/action.yml` — الإعداد المشترك (JDK 17، حزم SDK،
   Gradle). تغيير إصدار SDK يُجرى هنا مرة واحدة.
 - `.github/workflows/compatibility.yml` — فحص ثلاثة APK مثبّتة لامتدادات
@@ -105,3 +129,5 @@ bash tools/ci_m1_ui.sh ar
   تنتظر أسرار التوقيع لبناء المضيف الموقّع.
 - `tools/ci_m1_ui.sh` — يشغَّل اختبارات الواجهة يدويًا ويجمع الأدلة.
 - `tools/ci_test_report.py` — بوابة النتائج وصفحة Summary.
+- `.github/actions/android-env/action.yml` — إعداد JDK/SDK المشترك؛ أفعاله
+  مثبتة بـSHA كامل.

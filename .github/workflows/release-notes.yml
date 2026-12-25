@@ -1,0 +1,56 @@
+name: Release notes
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag or ref to summarise (defaults to pushed tag)'
+        required: true
+      previous_tag:
+        description: 'Optional previous tag/ref; empty uses git describe'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-notes-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    name: Generate notes from commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Generate release notes
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          PREVIOUS_TAG: ${{ inputs.previous_tag }}
+        run: |
+          set -eu
+          git rev-parse --verify "${RELEASE_TAG}^{commit}" >/dev/null
+          FROM="${PREVIOUS_TAG}"
+          if [ -z "$FROM" ] && git rev-parse --verify "${RELEASE_TAG}^" >/dev/null 2>&1; then
+            FROM="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+          fi
+          python3 tools/release_notes.py \
+            --tag "$RELEASE_TAG" \
+            --from "$FROM" \
+            --to "$RELEASE_TAG" \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --output release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
