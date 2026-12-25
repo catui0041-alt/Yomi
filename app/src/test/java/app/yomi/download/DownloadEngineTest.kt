@@ -8,7 +8,18 @@ import org.junit.Test
 
 class DownloadEngineTest {
 
-    private val bytes = ByteArray(16) { 7 }
+    private val bytes = PNG_PAGE
+
+    private class MapFetcher(
+        private val payloads: Map<String, ByteArray>,
+    ) : PageFetcher {
+        val requested = mutableListOf<String>()
+
+        override suspend fun fetch(url: String): ByteArray {
+            requested += url
+            return payloads[url] ?: error("unexpected request $url")
+        }
+    }
 
     private class FakeFetcher(
         private val payload: ByteArray,
@@ -29,7 +40,7 @@ class DownloadEngineTest {
         var failWriteAt: Int? = null
 
         fun seed(mangaId: Long, chapterUrl: String, index: Int) {
-            chapters.getOrPut(mangaId to chapterUrl) { mutableMapOf() }[index] = ByteArray(1)
+            chapters.getOrPut(mangaId to chapterUrl) { mutableMapOf() }[index] = PNG_PAGE
         }
 
         fun stored(mangaId: Long, chapterUrl: String): Set<Int> =
@@ -157,4 +168,79 @@ class DownloadEngineTest {
 
         assertEquals(DownloadResult.Partial(0, 0, "no pages"), result)
     }
+
+    @Test
+    fun `an html page is reported as invalid and never stored`() = runBlocking {
+        val html = "<html><body>404 not found</body></html>".toByteArray()
+        val fetcher = FakeFetcher(html)
+        val storage = FakeStorage()
+
+        val result = DownloadEngine(fetcher, storage, reserveBytes = 0)
+            .runChapter(1L, "chapter-1", urls(3))
+
+        assertEquals(DownloadResult.Partial(0, 3, "invalid image"), result)
+        assertEquals(emptySet<Int>(), storage.stored(1L, "chapter-1"))
+        assertNull(storage.total(1L, "chapter-1"))
+        assertEquals(listOf(urls(3)[0]), fetcher.requested)
+    }
+
+    @Test
+    fun `an invalid page keeps earlier valid pages and does not complete the chapter`() = runBlocking {
+        val storage = FakeStorage().apply { seed(1L, "chapter-1", 0) }
+        val fetcher = MapFetcher(
+            mapOf(
+                urls(3)[1] to "<html>error</html>".toByteArray(),
+                urls(3)[2] to PNG_PAGE,
+            ),
+        )
+
+        val result = DownloadEngine(fetcher, storage, reserveBytes = 0)
+            .runChapter(1L, "chapter-1", urls(3))
+
+        assertEquals(DownloadResult.Partial(1, 3, "invalid image"), result)
+        assertEquals(setOf(0), storage.stored(1L, "chapter-1"))
+        assertNull(storage.total(1L, "chapter-1"))
+        assertEquals(listOf(urls(3)[1]), fetcher.requested)
+    }
+
+    @Test
+    fun `an empty page is rejected`() = runBlocking {
+        val storage = FakeStorage()
+
+        val result = DownloadEngine(FakeFetcher(ByteArray(0)), storage, reserveBytes = 0)
+            .runChapter(1L, "chapter-1", urls(2))
+
+        assertEquals(DownloadResult.Partial(0, 2, "invalid image"), result)
+        assertEquals(emptySet<Int>(), storage.stored(1L, "chapter-1"))
+        assertNull(storage.total(1L, "chapter-1"))
+    }
+
+    @Test
+    fun `a truncated page is rejected`() = runBlocking {
+        val truncated = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val storage = FakeStorage()
+
+        val result = DownloadEngine(FakeFetcher(truncated), storage, reserveBytes = 0)
+            .runChapter(1L, "chapter-1", urls(2))
+
+        assertEquals(DownloadResult.Partial(0, 2, "invalid image"), result)
+        assertEquals(emptySet<Int>(), storage.stored(1L, "chapter-1"))
+        assertNull(storage.total(1L, "chapter-1"))
+    }
+
+    @Test
+    fun `an oversized page is rejected before it is stored`() = runBlocking {
+        val oversized = ByteArray(PageImageValidator.MAX_PAGE_BYTES + 1)
+        PNG_PAGE.copyInto(oversized)
+        val storage = FakeStorage()
+
+        val result = DownloadEngine(FakeFetcher(oversized), storage, reserveBytes = 0)
+            .runChapter(1L, "chapter-1", urls(2))
+
+        assertEquals(DownloadResult.Partial(0, 2, "invalid image"), result)
+        assertEquals(emptySet<Int>(), storage.stored(1L, "chapter-1"))
+        assertNull(storage.total(1L, "chapter-1"))
+    }
 }
+
+private val PNG_PAGE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)

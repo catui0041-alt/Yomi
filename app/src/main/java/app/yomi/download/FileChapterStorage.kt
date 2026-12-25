@@ -74,7 +74,11 @@ class FileChapterStorage(private val root: File) : ChapterStorage {
             val pages = File(folder, "total").takeIf { it.isFile }
                 ?.readText()?.trim()?.toIntOrNull()
             if (url.isNullOrEmpty() || pages == null || pages <= 0) return@mapNotNull null
-            if (File(folder, (pages - 1).toString()).length() <= 0L) return@mapNotNull null
+            val complete = (0 until pages).all { index ->
+                val page = File(folder, index.toString())
+                page.isFile && page.length() > 0L
+            }
+            if (!complete) return@mapNotNull null
             StoredChapter(
                 chapterUrl = url,
                 pages = pages,
@@ -92,17 +96,18 @@ class FileChapterStorage(private val root: File) : ChapterStorage {
      * Returning null for a partial chapter is the point: a reader that opened it
      * would hit a missing page halfway, which is worse than going online.
      */
-    fun localPages(mangaId: Long, chapterUrl: String): List<String>? {
+    fun localPages(mangaId: Long, chapterUrl: String): List<String>? =
+        completePageFiles(mangaId, chapterUrl)?.map { fileUrl(it) }
+
+    /** True when the marker exists and every page below it is present and non-empty. */
+    fun isComplete(mangaId: Long, chapterUrl: String): Boolean =
+        completePageFiles(mangaId, chapterUrl) != null
+
+    /** The page files only when the chapter is complete; the one completion rule. */
+    private fun completePageFiles(mangaId: Long, chapterUrl: String): List<File>? {
         val total = recordedTotal(mangaId, chapterUrl) ?: return null
         val pages = (0 until total).map { pageFile(mangaId, chapterUrl, it) }
-        if (pages.any { it.length() <= 0L }) return null
-        return pages.map { fileUrl(it) }
-    }
-
-    /** Cheap check for a badge: the marker exists and the last page landed. */
-    fun isComplete(mangaId: Long, chapterUrl: String): Boolean {
-        val total = recordedTotal(mangaId, chapterUrl) ?: return false
-        return pageFile(mangaId, chapterUrl, total - 1).length() > 0L
+        return pages.takeIf { files -> files.all { it.isFile && it.length() > 0L } }
     }
 
     /**
@@ -110,7 +115,7 @@ class FileChapterStorage(private val root: File) : ChapterStorage {
      *
      * Takes the list rather than walking directories: the folder name is a hash
      * of the URL, so a hash cannot be reversed back into a chapter. Called off
-     * the main thread — it stats two files per chapter.
+     * the main thread — it stats each page of a chapter.
      */
     fun completedChapters(mangaId: Long, chapterUrls: List<String>): Set<String> =
         chapterUrls.filterTo(mutableSetOf()) { isComplete(mangaId, it) }

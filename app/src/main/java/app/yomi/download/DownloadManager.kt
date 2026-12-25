@@ -3,9 +3,12 @@ package app.yomi.download
 import app.yomi.data.ChapterEntity
 import app.yomi.data.MangaEntity
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +17,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 /**
  * One chapter waiting in the queue, with enough text to be drawn without asking
@@ -47,6 +60,7 @@ data class DownloadQueueState(
 fun downloadKey(mangaId: Long, chapterUrl: String): String = "$mangaId\u0000$chapterUrl"
 
 private const val PAUSED_MARK = "paused"
+private const val QUEUE_JSON_VERSION = 1
 
 /**
  * Stable marker for "the phone is full", so the screen can say it in the
@@ -70,9 +84,10 @@ fun interface ChapterDownloader {
  * chapters are fed back into it, so the limit is enforced by tested policy
  * rather than by a counter in the UI layer.
  *
- * The queue is written to a plain text file, and only when the waiting list
- * changes — progress updates every page and must not rewrite a file each time.
- * Losing the queue costs a re-tap; a text file cannot fail a schema migration.
+ * The queue is written as an atomic JSON file, and only when the waiting,
+ * paused or active set changes — progress updates every page and must not
+ * rewrite a file each time. Active entries are persisted too, so work that was
+ * running when the app died is re-added as pending on the next launch.
  *
  * A failed or cancelled chapter keeps its pages, so retrying continues from them.
  */
@@ -248,7 +263,16 @@ class DownloadManager(
                 }
             }
             if (!claimed) continue
-            jobs[key] = scope.launch { run(entry, key) }
+            // Assign before starting: a pause or cancel that lands while the
+            // claim is being persisted must find the job and stop it.
+            val job = scope.launch(start = CoroutineStart.LAZY) { run(entry, key) }
+            jobs[key] = job
+            if (key in _state.value.active) {
+                job.start()
+            } else {
+                jobs.remove(key, job)
+                job.cancel()
+            }
         }
     }
 
@@ -317,21 +341,76 @@ class DownloadManager(
         var queueChanged = false
         _state.update { current ->
             val next = transform(current)
-            queueChanged = next.pending != current.pending || next.paused != current.paused
+            // Progress-only updates leave the file alone; membership or order
+            // changes in any of the three queue lists are persisted.
+            queueChanged = next.pending != current.pending ||
+                next.paused != current.paused ||
+                next.active != current.active
             next
         }
         if (queueChanged) saveQueue()
     }
 
     /**
+     * Reads the JSON queue, falling back to the legacy tab-separated file when
+     * no valid JSON is present. Active entries are re-added as pending, and
+     * duplicate keys are dropped, preserving first-seen order.
+     */
+    private fun loadQueue(): Pair<List<QueuedChapter>, List<QueuedChapter>> {
+        tempQueueFile().delete()
+        if (!queueFile.isFile) return emptyList<QueuedChapter>() to emptyList()
+        val text = runCatching { queueFile.readText() }.getOrNull()
+            ?: return emptyList<QueuedChapter>() to emptyList()
+        return parseQueueJson(text) ?: parseLegacyQueue(text)
+    }
+
+    private fun parseQueueJson(text: String): Pair<List<QueuedChapter>, List<QueuedChapter>>? {
+        val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        val version = (root["version"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return null
+        if (version != QUEUE_JSON_VERSION) return null
+
+        fun readList(name: String): List<QueuedChapter>? {
+            val element = root[name] ?: return emptyList()
+            val array = element as? JsonArray ?: return null
+            return array.mapNotNull(::parseQueuedChapter)
+        }
+
+        val pending = readList("pending") ?: return null
+        val paused = readList("paused") ?: return null
+        val active = readList("active") ?: return null
+
+        val seen = HashSet<String>()
+        val mergedPending = ArrayList<QueuedChapter>()
+        for (entry in pending + active) {
+            if (seen.add(downloadKey(entry.mangaId, entry.chapterUrl))) mergedPending += entry
+        }
+        val uniquePaused = paused.filter { seen.add(downloadKey(it.mangaId, it.chapterUrl)) }
+        return mergedPending to uniquePaused
+    }
+
+    private fun parseQueuedChapter(element: JsonElement): QueuedChapter? {
+        val obj = element as? JsonObject ?: return null
+        return QueuedChapter(
+            mangaId = obj.stringOrNull("mangaId")?.toLongOrNull() ?: return null,
+            sourceId = obj.stringOrNull("sourceId") ?: return null,
+            chapterUrl = obj.stringOrNull("chapterUrl") ?: return null,
+            mangaTitle = obj.stringOrNull("mangaTitle") ?: return null,
+            chapterName = obj.stringOrNull("chapterName") ?: return null,
+        )
+    }
+
+    private fun JsonObject.stringOrNull(key: String): String? =
+        (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+    /**
      * One line per chapter, tab separated; a sixth column marks a paused entry.
      * A malformed line is dropped rather than crashing the app on the next launch.
      */
-    private fun loadQueue(): Pair<List<QueuedChapter>, List<QueuedChapter>> {
-        if (!queueFile.isFile) return emptyList<QueuedChapter>() to emptyList()
+    private fun parseLegacyQueue(text: String): Pair<List<QueuedChapter>, List<QueuedChapter>> {
         val pending = mutableListOf<QueuedChapter>()
         val paused = mutableListOf<QueuedChapter>()
-        queueFile.readLines().forEach { line ->
+        val seen = HashSet<String>()
+        text.lineSequence().forEach { line ->
             val parts = line.split('\t')
             if (parts.size < 5) return@forEach
             val mangaId = parts[0].toLongOrNull() ?: return@forEach
@@ -342,6 +421,7 @@ class DownloadManager(
                 mangaTitle = parts[3],
                 chapterName = parts[4],
             )
+            if (!seen.add(downloadKey(entry.mangaId, entry.chapterUrl))) return@forEach
             if (parts.getOrNull(5) == PAUSED_MARK) paused += entry else pending += entry
         }
         return pending to paused
@@ -351,22 +431,41 @@ class DownloadManager(
         // Read under the lock: the last writer then persists the last state
         // instead of an older pending list it captured before a newer change.
         val state = _state.value
+        val json = queueJson(state).toString()
+        val target = queueFile.absoluteFile
+        val temp = tempQueueFile()
         runCatching {
-            queueFile.parentFile?.mkdirs()
-            val lines = state.pending.map { entry -> queueLine(entry, paused = false) } +
-                state.paused.map { entry -> queueLine(entry, paused = true) }
-            queueFile.writeText(lines.joinToString(separator = "\n"))
+            target.parentFile?.mkdirs()
+            FileOutputStream(temp).use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+            // Same-directory rename replaces the old file atomically; if it
+            // fails the previous queue is left untouched.
+            if (!temp.renameTo(target)) throw IOException("Could not replace ${target.name}")
+        }.onFailure {
+            runCatching { temp.delete() }
         }
     }
 
-    private fun queueLine(entry: QueuedChapter, paused: Boolean): String {
-        val fields = listOf(
-            entry.mangaId.toString(),
-            entry.sourceId,
-            entry.chapterUrl,
-            entry.mangaTitle,
-            entry.chapterName,
-        )
-        return (if (paused) fields + PAUSED_MARK else fields).joinToString(separator = "\t")
+    private fun tempQueueFile(): File {
+        val target = queueFile.absoluteFile
+        return File(target.parentFile ?: File("."), target.name + ".tmp")
+    }
+
+    private fun queueJson(state: DownloadQueueState): JsonObject = buildJsonObject {
+        put("version", QUEUE_JSON_VERSION)
+        put("pending", buildJsonArray { state.pending.forEach { add(entryJson(it)) } })
+        put("paused", buildJsonArray { state.paused.forEach { add(entryJson(it)) } })
+        put("active", buildJsonArray { state.active.values.forEach { add(entryJson(it)) } })
+    }
+
+    private fun entryJson(entry: QueuedChapter): JsonObject = buildJsonObject {
+        put("mangaId", entry.mangaId)
+        put("sourceId", entry.sourceId)
+        put("chapterUrl", entry.chapterUrl)
+        put("mangaTitle", entry.mangaTitle)
+        put("chapterName", entry.chapterName)
     }
 }

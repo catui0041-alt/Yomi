@@ -90,6 +90,12 @@ class DownloadEngine(
                 return DownloadResult.Partial(written, total, error.message ?: "page failed")
             }
 
+            // A source that answered with HTML, an empty body or a broken file
+            // must not leave a page on disk that the reader would try to show.
+            if (!PageImageValidator.isValidPage(bytes)) {
+                return DownloadResult.Partial(written, total, "invalid image")
+            }
+
             // Checked per page rather than per chapter: a chapter of 200 scans
             // can be larger than the free space it was queued against.
             if (!spaceAllows(storage.freeBytes(), bytes.size.toLong(), reserveBytes)) {

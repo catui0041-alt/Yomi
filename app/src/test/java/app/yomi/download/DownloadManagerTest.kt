@@ -12,7 +12,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -255,5 +261,191 @@ class DownloadManagerTest {
 
         gate.complete(Unit)
         queue.awaitIdle()
+    }
+
+    private class ProgressRecorder(
+        private val gate: CompletableDeferred<Unit>,
+    ) : ChapterDownloader {
+        val started: MutableList<String> = CopyOnWriteArrayList()
+
+        @Volatile
+        var progress: ((Int, Int) -> Unit)? = null
+
+        override suspend fun download(
+            manga: MangaEntity,
+            chapter: ChapterEntity,
+            onProgress: (stored: Int, total: Int) -> Unit,
+        ): DownloadResult {
+            started += chapter.url
+            progress = onProgress
+            gate.await()
+            return DownloadResult.Stored(1)
+        }
+    }
+
+    private suspend fun awaitQueue(file: File, predicate: (JsonObject) -> Boolean) {
+        withTimeout(5_000) {
+            while (true) {
+                val root = runCatching {
+                    Json.parseToJsonElement(file.readText()).jsonObject
+                }.getOrNull()
+                if (root != null && runCatching { predicate(root) }.getOrDefault(false)) {
+                    return@withTimeout
+                }
+                delay(10)
+            }
+        }
+    }
+
+    @Test
+    fun `special characters survive the json queue round trip`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        val weirdManga = manga.copy(
+            sourceId = "mihon:1\t\"quoted\"\\back\nعربي",
+            title = "Title\twith\nnewline \"quotes\" \\ and العربية",
+        )
+        val weirdChapter = ChapterEntity(
+            mangaId = manga.id,
+            url = "/chapter/1?q=\"a\"\\b\nالعربية",
+            name = "Chapter\t1\n\"العربية\"\\",
+            number = 1f,
+        )
+        val expected = QueuedChapter(
+            mangaId = manga.id,
+            sourceId = weirdManga.sourceId,
+            chapterUrl = weirdChapter.url,
+            mangaTitle = weirdManga.title,
+            chapterName = weirdChapter.name,
+        )
+
+        val firstGate = CompletableDeferred<Unit>()
+        val first = manager(Recorder(gate = firstGate), file)
+        first.enqueue(weirdManga, listOf(weirdChapter))
+        withTimeout(5_000) { first.state.first { it.active.isNotEmpty() } }
+        first.pause(manga.id, weirdChapter.url)
+        awaitQueue(file) { root ->
+            root["paused"]?.jsonArray?.size == 1
+        }
+
+        val secondGate = CompletableDeferred<Unit>()
+        val second = manager(Recorder(gate = secondGate), file)
+        assertEquals(listOf(expected), second.state.value.paused)
+
+        second.resume(manga.id, weirdChapter.url)
+        withTimeout(5_000) { second.state.first { it.active.isNotEmpty() } }
+        assertEquals(listOf(expected), second.state.value.active.values.toList())
+
+        secondGate.complete(Unit)
+        second.awaitIdle()
+    }
+
+    @Test
+    fun `an active json entry is re-added as pending and downloaded on startup`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        file.writeText(
+            """{"version":1,"pending":[],"paused":[],"active":[{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/9","mangaTitle":"Title","chapterName":"Chapter 9"}]}""",
+        )
+        val gate = CompletableDeferred<Unit>()
+        val recorder = Recorder(gate = gate)
+        val queue = manager(recorder, file)
+
+        withTimeout(5_000) { queue.state.first { it.active.isNotEmpty() } }
+        recorder.awaitStarted(1)
+        assertEquals(listOf("/chapter/9"), recorder.started)
+
+        gate.complete(Unit)
+        queue.awaitIdle()
+    }
+
+    @Test
+    fun `saving writes valid json atomically and leaves no temp files`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        val gate = CompletableDeferred<Unit>()
+        val recorder = Recorder(gate = gate)
+        val queue = manager(recorder, file)
+
+        queue.enqueue(manga, chapters(3))
+        awaitQueue(file) { root ->
+            root["pending"]?.jsonArray?.size == 1 && root["active"]?.jsonArray?.size == 2
+        }
+        assertEquals("1", file.readText().let { Json.parseToJsonElement(it).jsonObject["version"]?.jsonPrimitive?.content })
+        assertEquals(listOf("queue.txt"), temporary.root.list()!!.toList())
+        assertFalse(File(temporary.root, "queue.txt.tmp").exists())
+
+        gate.complete(Unit)
+        queue.awaitIdle()
+        awaitQueue(file) { root ->
+            root["pending"]?.jsonArray?.isEmpty() == true &&
+                root["paused"]?.jsonArray?.isEmpty() == true &&
+                root["active"]?.jsonArray?.isEmpty() == true
+        }
+        assertEquals(listOf("queue.txt"), temporary.root.list()!!.toList())
+    }
+
+    @Test
+    fun `malformed json falls back to legacy lines without crashing`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        file.writeText("{\"version\":1,\"pending\":[\n7\tmihon:1\t/chapter/9\tTitle\tChapter 9")
+
+        val gate = CompletableDeferred<Unit>()
+        val recorder = Recorder(gate = gate)
+        val queue = manager(recorder, file)
+
+        withTimeout(5_000) { queue.state.first { it.active.isNotEmpty() } }
+        recorder.awaitStarted(1)
+        assertEquals(listOf("/chapter/9"), recorder.started)
+
+        gate.complete(Unit)
+        queue.awaitIdle()
+    }
+
+    @Test
+    fun `duplicate entries are dropped when loading the queue`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        file.writeText(
+            """{"version":1,"pending":[{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/1","mangaTitle":"Title","chapterName":"Chapter 1"},{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/1","mangaTitle":"Title","chapterName":"Chapter 1"}],"paused":[{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/2","mangaTitle":"Title","chapterName":"Chapter 2"},{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/3","mangaTitle":"Title","chapterName":"Chapter 3"}],"active":[{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/1","mangaTitle":"Title","chapterName":"Chapter 1"},{"mangaId":7,"sourceId":"mihon:1","chapterUrl":"/chapter/2","mangaTitle":"Title","chapterName":"Chapter 2"}]}""",
+        )
+        val gate = CompletableDeferred<Unit>()
+        val recorder = Recorder(gate = gate)
+        val queue = manager(recorder, file)
+
+        withTimeout(5_000) { queue.state.first { it.active.size == 2 } }
+        recorder.awaitStarted(2)
+        assertEquals(listOf("/chapter/1", "/chapter/2"), recorder.started.sorted())
+        assertEquals(listOf("/chapter/3"), queue.state.value.paused.map { it.chapterUrl })
+        assertTrue(queue.state.value.pending.isEmpty())
+
+        gate.complete(Unit)
+        withTimeout(5_000) { queue.state.first { it.active.isEmpty() && it.pending.isEmpty() } }
+        queue.cancel(manga.id, "/chapter/3")
+    }
+
+    @Test
+    fun `progress updates do not rewrite the queue file`() = runBlocking {
+        val file = File(temporary.root, "queue.txt")
+        val gate = CompletableDeferred<Unit>()
+        val recorder = ProgressRecorder(gate)
+        val queue = manager(recorder, file)
+
+        queue.enqueue(manga, chapters(1))
+        awaitQueue(file) { root -> root["active"]?.jsonArray?.size == 1 }
+        val report = withTimeout(5_000) {
+            var callback = recorder.progress
+            while (callback == null) {
+                delay(10)
+                callback = recorder.progress
+            }
+            callback!!
+        }
+
+        file.writeText("sentinel")
+        report(1, 3)
+        val key = downloadKey(manga.id, "/chapter/1")
+        withTimeout(5_000) { queue.state.first { it.progress[key] == (1 to 3) } }
+        assertEquals("sentinel", file.readText())
+
+        gate.complete(Unit)
+        queue.awaitIdle()
+        awaitQueue(file) { root -> root["active"]?.jsonArray?.isEmpty() == true }
     }
 }
