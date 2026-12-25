@@ -88,6 +88,9 @@ fun MoreScreen(
     val scope = rememberCoroutineScope()
     val chosenTree by Graph.shelfLocation.tree.collectAsState()
     val appearance by Graph.appearanceSettings.appearance.collectAsState()
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val extensions = remember(extensionRevision) { Graph.extensions().installed() }
+    val sources = remember(extensionRevision) { Graph.sources().all() }
 
     var backupBusy by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
@@ -98,18 +101,11 @@ fun MoreScreen(
     var guideBusy by remember { mutableStateOf(false) }
     var guideStatus by remember { mutableStateOf<String?>(null) }
 
-    var extensions by remember { mutableStateOf<List<app.yomi.extensions.ExtensionRecord>>(emptyList()) }
     var installing by remember { mutableStateOf(false) }
     var extensionStatus by remember { mutableStateOf<String?>(null) }
     var removeTarget by remember {
         mutableStateOf<app.yomi.extensions.ExtensionRecord?>(null)
     }
-
-    fun refreshExtensions() {
-        extensions = Graph.extensions().installed()
-    }
-
-    LaunchedEffect(Unit) { refreshExtensions() }
 
     fun startGuide() {
         if (guideBusy) return
@@ -160,7 +156,6 @@ fun MoreScreen(
                     runCatching { Graph.extensions().install(uri) }
                 }
                 installing = false
-                refreshExtensions()
                 extensionStatus = result.fold(
                     onSuccess = {
                         context.getString(R.string.more_extension_installed, it.name)
@@ -457,7 +452,6 @@ fun MoreScreen(
                                             Graph.extensions()
                                                 .setEnabled(record.packageName, !record.enabled)
                                         }
-                                        refreshExtensions()
                                     }
                                 },
                             )
@@ -477,7 +471,7 @@ fun MoreScreen(
                 supporting = stringResource(R.string.more_sources_supporting),
             )
             YCard {
-                Graph.sources().all().forEachIndexed { index, source ->
+                sources.forEachIndexed { index, source ->
                     if (index > 0) Spacer(Modifier.height(YSpace.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -789,7 +783,6 @@ fun MoreScreen(
                             withContext(Dispatchers.IO) {
                                 Graph.extensions().remove(target.packageName)
                             }
-                            refreshExtensions()
                         }
                     },
                 ) {

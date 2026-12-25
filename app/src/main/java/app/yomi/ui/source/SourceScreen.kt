@@ -83,7 +83,9 @@ fun SourceScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val source = remember(sourceId) { Graph.sources().byId(sourceId) }
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
+    val source = remember(sourceId, sources) { sources.byId(sourceId) }
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
 
@@ -139,8 +141,9 @@ fun SourceScreen(
 
     // activeQuery survives rotation; reloading popular here would silently throw
     // away a search the user is looking at. The effect is keyed by source only,
-    // so changing the query later still goes through the search action.
-    LaunchedEffect(sourceId) { load(activeQuery) }
+    // so changing the query later still goes through the search action. The
+    // presence flag re-runs it once an asynchronous extension warm-up finishes.
+    LaunchedEffect(sourceId, source != null) { load(activeQuery) }
 
     fun open(manga: SManga) {
         if (opening != null) return

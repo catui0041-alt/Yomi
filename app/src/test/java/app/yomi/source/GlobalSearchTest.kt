@@ -4,10 +4,15 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -111,6 +116,168 @@ class GlobalSearchTest {
 
         assertEquals(2, started.get())
         assertEquals(listOf("a", "b"), outcomes.map { it.sourceId })
+    }
+
+    @Test
+    fun `three hundred sources never run above the concurrency limit`() = runBlocking {
+        val limit = 8
+        val total = 300
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val sources = List(total) { index ->
+            object : Source {
+                override val id: String = "bulk-$index"
+                override val name: String = "Bulk $index"
+                override val language: String = "en"
+
+                override suspend fun popular(page: Int): List<SManga> = emptyList()
+
+                override suspend fun search(query: String, page: Int): List<SManga> {
+                    val running = active.incrementAndGet()
+                    peak.updateAndGet { current -> maxOf(current, running) }
+                    try {
+                        delay(1)
+                    } finally {
+                        active.decrementAndGet()
+                    }
+                    return listOf(SManga("https://bulk/$index", "Bulk $index"))
+                }
+
+                override suspend fun chapters(manga: SManga): List<SChapter> = emptyList()
+
+                override suspend fun pages(chapter: SChapter): List<SPage> = emptyList()
+            }
+        }
+
+        val outcomes = withTimeout(20_000) {
+            searchAllSources(
+                sources,
+                "bulk",
+                GlobalSearchLimits(maxConcurrent = limit, timeoutMs = 5_000),
+            )
+        }
+
+        assertEquals(total, outcomes.size)
+        assertEquals(sources.map { it.id }, outcomes.map { it.sourceId })
+        assertTrue("peak ${peak.get()} exceeded $limit", peak.get() <= limit)
+        assertTrue("sources never ran in parallel", peak.get() >= 2)
+        assertEquals(0, active.get())
+    }
+
+    @Test
+    fun `a slow source times out alone without cancelling the others`() = runBlocking {
+        val fast = FakeSource("fast", results = listOf(SManga("https://fast/1", "Fast")))
+        val hanging = object : Source {
+            override val id: String = "hanging"
+            override val name: String = "Hanging"
+            override val language: String = "en"
+
+            override suspend fun popular(page: Int): List<SManga> = emptyList()
+
+            override suspend fun search(query: String, page: Int): List<SManga> {
+                awaitCancellation()
+            }
+
+            override suspend fun chapters(manga: SManga): List<SChapter> = emptyList()
+
+            override suspend fun pages(chapter: SChapter): List<SPage> = emptyList()
+        }
+
+        val outcomes = withTimeout(5_000) {
+            searchAllSources(
+                listOf(hanging, fast),
+                "x",
+                GlobalSearchLimits(maxConcurrent = 2, timeoutMs = 100),
+            )
+        }
+
+        assertEquals(listOf("hanging", "fast"), outcomes.map { it.sourceId })
+        val timedOut = outcomes[0]
+        assertFalse(timedOut.answered)
+        assertTrue(timedOut.failure is SourceSearchTimeoutException)
+        assertTrue(timedOut.mangas.isEmpty())
+        val answered = outcomes[1]
+        assertTrue(answered.answered)
+        assertEquals(listOf("Fast"), answered.mangas.map { it.title })
+    }
+
+    @Test
+    fun `a generation token rejects stale results after a newer search begins`() {
+        val generation = SearchGeneration()
+        val first = generation.begin()
+
+        assertTrue(generation.isCurrent(first))
+
+        val second = generation.begin()
+
+        assertNotEquals(first, second)
+        assertFalse(generation.isCurrent(first))
+        assertTrue(generation.isCurrent(second))
+    }
+
+    @Test
+    fun `batched flow delivers ordered outcomes once to a single consumer`() = runBlocking {
+        val gates = List(3) { CompletableDeferred<Unit>() }
+        val started = AtomicInteger()
+        val allStarted = CompletableDeferred<Unit>()
+        val sources = gates.mapIndexed { index, gate ->
+            object : Source {
+                override val id: String = "flow-$index"
+                override val name: String = "Flow $index"
+                override val language: String = "en"
+
+                override suspend fun popular(page: Int): List<SManga> = emptyList()
+
+                override suspend fun search(query: String, page: Int): List<SManga> {
+                    if (started.incrementAndGet() == gates.size) allStarted.complete(Unit)
+                    gate.await()
+                    return listOf(
+                        SManga("", "Drop $index"),
+                        SManga("https://flow/$index/b", "B"),
+                        SManga("https://flow/$index/a", "A"),
+                        SManga("https://flow/$index/b", "B again"),
+                    )
+                }
+
+                override suspend fun chapters(manga: SManga): List<SChapter> = emptyList()
+
+                override suspend fun pages(chapter: SChapter): List<SPage> = emptyList()
+            }
+        }
+
+        val inConsumer = AtomicInteger()
+        val received = mutableListOf<SourceSearchOutcome>()
+        val batches = mutableListOf<List<SourceSearchOutcome>>()
+        val job = launch {
+            searchAllSourcesFlow(
+                sources,
+                "x",
+                GlobalSearchLimits(maxConcurrent = 3, timeoutMs = 2_000),
+            ).collect { batch ->
+                // A collector must never be entered by two workers at once.
+                assertEquals(1, inConsumer.incrementAndGet())
+                batches += batch
+                received.addAll(batch)
+                inConsumer.decrementAndGet()
+            }
+        }
+
+        allStarted.await()
+        // Finish out of order: the flow still emits in source order.
+        gates[2].complete(Unit)
+        gates[0].complete(Unit)
+        gates[1].complete(Unit)
+        withTimeout(5_000) { job.join() }
+
+        assertEquals(sources.map { it.id }, received.map { it.sourceId })
+        assertTrue(batches.isNotEmpty())
+        assertTrue(batches.all { it.isNotEmpty() })
+        assertEquals(received.size, batches.sumOf { it.size })
+        assertEquals(0, inConsumer.get())
+        assertEquals(
+            listOf("B", "A"),
+            received.first().mangas.map { it.title },
+        )
     }
 
     private class FakeSource(

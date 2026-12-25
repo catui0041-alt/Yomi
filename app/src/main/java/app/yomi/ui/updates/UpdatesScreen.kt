@@ -300,9 +300,11 @@ private fun UpdateHeader(
     onOpen: () -> Unit,
     onCheck: () -> Unit,
 ) {
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
     val source = sourceLabel(
         sourceId = group.manga.sourceId,
-        fallback = Graph.sources().byId(group.manga.sourceId)?.name ?: group.manga.sourceId,
+        fallback = sources.byId(group.manga.sourceId)?.name ?: group.manga.sourceId,
     )
     val chaptersText = pluralStringResource(
         R.plurals.chapter_count,

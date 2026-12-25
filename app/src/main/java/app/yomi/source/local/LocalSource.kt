@@ -2,6 +2,7 @@ package app.yomi.source.local
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import app.yomi.source.SChapter
 import app.yomi.source.SManga
 import app.yomi.source.SPage
@@ -74,7 +75,7 @@ class LocalSource(
         if (tree != null) {
             saf.pages(tree, chapter)
         } else {
-            privatePages(File(shelf(), chapter.url))
+            privatePages(File(shelf(), chapter.url), chapter.url)
         }
     }
 
@@ -110,10 +111,10 @@ class LocalSource(
             }
     }
 
-    private fun privatePages(entry: File): List<SPage> {
+    private fun privatePages(entry: File, identity: String): List<SPage> {
         val files = when {
             entry.isDirectory -> ArchiveExtractor.imagesIn(entry)
-            entry.isArchive() -> extractArchive(entry)
+            entry.isArchive() -> extractArchive(entry, identity)
             else -> emptyList()
         }
         return files.mapIndexed { index, file ->
@@ -132,20 +133,44 @@ class LocalSource(
     private fun File.isChapter(): Boolean = isDirectory || isArchive()
 
     /**
-     * Extracts an archive once into the cache and reuses it afterwards. Bounded on
-     * both entries and bytes: a hostile or corrupt zip must not fill the device.
+     * Extracts an archive once into the cache and reuses it afterwards. The key
+     * covers the shelf-relative chapter path (title folder + archive name), size
+     * and modification time, so same-named archives in different titles never
+     * share pages and a changed archive is extracted again.
      */
-    private fun extractArchive(archive: File): List<File> {
-        val target = File(
-            context.cacheDir,
-            "shelf/${archive.nameWithoutExtension}-${archive.length()}",
+    private fun extractArchive(archive: File, identity: String): List<File> {
+        val key = ArchiveExtractor.cacheKey(
+            scope = "shelf",
+            path = identity,
+            size = archive.length(),
+            lastModified = archive.lastModified(),
         )
-        val reused = ArchiveExtractor.imagesIn(target)
-        if (reused.isNotEmpty()) return reused
-        return ArchiveExtractor.extract(archive, target)
+        val target = File(context.cacheDir, "shelf/$key")
+        if (target.isDirectory) {
+            val cached = ArchiveExtractor.imagesIn(target)
+            if (cached.isNotEmpty()) {
+                ArchiveExtractor.warningIn(target)?.let {
+                    Log.w(TAG, "Using truncated cached extraction for $identity: $it")
+                }
+                return cached
+            }
+        }
+
+        val result = ArchiveExtractor.extractDetailed(archive, target)
+        if (result.failed) {
+            Log.w(TAG, "Could not extract ${archive.name} ($identity): ${result.reason}")
+        } else if (result.truncated) {
+            Log.w(
+                TAG,
+                "Extraction of ${archive.name} ($identity) truncated: ${result.reason}; " +
+                    "${result.images} image(s), ${result.bytesWritten} bytes",
+            )
+        }
+        return result.files
     }
 
     companion object {
         const val ID = "local"
+        private const val TAG = "LocalSource"
     }
 }

@@ -138,6 +138,8 @@ fun LibraryScreen(
     // A plain map, not a Flow per card: the shelf re-reads one value per title,
     // and the badge is decoration, so it must never delay the covers.
     val seenChapters by Graph.chapterNews.seen.collectAsState()
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
     val continueReading by Graph.library.observeContinue(6).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -175,9 +177,9 @@ fun LibraryScreen(
     }
     BackHandler(enabled = selectionMode) { selection = emptySet() }
 
-    val sourceOptions = remember(entries) {
+    val sourceOptions = remember(entries, sources) {
         entries.map { it.manga.sourceId }.distinct()
-            .map { id -> id to (Graph.sources().byId(id)?.name ?: id) }
+            .map { id -> id to (sources.byId(id)?.name ?: id) }
             .sortedBy { it.second.lowercase() }
     }
     val sourceIds = remember(sourceOptions) { sourceOptions.map { it.first }.toSet() }
@@ -993,10 +995,14 @@ private fun ShelfItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val source = sourceLabel(
-        sourceId = entry.manga.sourceId,
-        fallback = Graph.sources().byId(entry.manga.sourceId)?.name ?: entry.manga.sourceId,
-    )
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
+    val source = remember(entry.manga.sourceId, sources) {
+        sourceLabel(
+            sourceId = entry.manga.sourceId,
+            fallback = sources.byId(entry.manga.sourceId)?.name ?: entry.manga.sourceId,
+        )
+    }
     val total = entry.totalChapters
     val read = entry.readChapters
     val progressLabel = if (total > 0) {

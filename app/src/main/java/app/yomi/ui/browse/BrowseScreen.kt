@@ -312,7 +312,8 @@ private fun SourceList(
     onOpenSource: (String) -> Unit,
     onOpenExtensions: () -> Unit,
 ) {
-    val sources = Graph.sources().all()
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
     val remote = sources.filter { MihonSource.isMihon(it.id) }
     Column(
         modifier = Modifier

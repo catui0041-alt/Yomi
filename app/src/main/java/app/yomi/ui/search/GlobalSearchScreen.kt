@@ -64,16 +64,19 @@ import app.yomi.design.YRadius
 import app.yomi.design.YSpace
 import app.yomi.design.YTopBar
 import app.yomi.source.SManga
+import app.yomi.source.SearchGeneration
 import app.yomi.source.SourceSearchOutcome
 import app.yomi.source.mangaId
 import app.yomi.source.mihon.RemoteImageHeaders
-import app.yomi.source.searchAllSources
+import app.yomi.source.searchAllSourcesFlow
 import app.yomi.ui.common.sourceBadge
 import app.yomi.ui.common.sourceLabel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,14 +98,17 @@ fun GlobalSearchScreen(
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val sources = remember { Graph.sources().all() }
+    val revision by Graph.extensionRevision.collectAsState()
+    val sources = remember(revision) { Graph.sources().all() }
     val libraryIds by Graph.library.observeLibrary().collectAsState(initial = emptyList())
     val owned = remember(libraryIds) { libraryIds.map { it.id }.toSet() }
+    val generation = remember { SearchGeneration() }
 
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var activeQuery by rememberSaveable { mutableStateOf(initialQuery.trim()) }
     var request by remember { mutableStateOf(0) }
     var outcomes by remember { mutableStateOf<List<SourceSearchOutcome>?>(null) }
+    var expected by remember { mutableStateOf(0) }
     var searchFailure by remember { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf<String?>(null) }
     var openFailure by remember { mutableStateOf<String?>(null) }
@@ -116,27 +122,44 @@ fun GlobalSearchScreen(
 
     // Keyed by the submitted query, so typing never starts a request and a new
     // query cancels the one still running. The retry counter re-runs the same
-    // query without pretending it changed.
-    LaunchedEffect(activeQuery, request) {
+    // query without pretending it changed. Every run gets a fresh generation
+    // token; batches are applied only while that token is still the newest, so
+    // a late result from an older query can never overwrite a newer one. The
+    // flow runs on IO, while this collector stays on main as the sole writer.
+    LaunchedEffect(activeQuery, request, revision) {
         if (activeQuery.isBlank()) return@LaunchedEffect
+        val token = generation.begin()
         searchFailure = null
         openFailure = null
-        outcomes = null
+        outcomes = emptyList()
+        expected = sources.size
         try {
-            outcomes = withContext(Dispatchers.IO) {
-                searchAllSources(sources, activeQuery)
-            }
+            searchAllSourcesFlow(sources, activeQuery)
+                .flowOn(Dispatchers.IO)
+                .collect { batch ->
+                    if (generation.isCurrent(token)) {
+                        outcomes = outcomes.orEmpty() + batch
+                    }
+                }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            searchFailure = error.message ?: context.getString(R.string.error_unknown)
+            if (generation.isCurrent(token)) {
+                searchFailure = error.message ?: context.getString(R.string.error_unknown)
+            }
         }
     }
 
     fun submit() {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
+        generation.begin()
         activeQuery = trimmed
+        request += 1
+    }
+
+    fun retry() {
+        generation.begin()
         request += 1
     }
 
@@ -171,10 +194,12 @@ fun GlobalSearchScreen(
     }
 
     val results = outcomes
-    // A search is in flight exactly while a submitted query has no outcome yet.
-    // Deriving it avoids a second state that a cancelled request could leave
-    // stuck in the wrong position.
-    val searching = activeQuery.isNotBlank() && outcomes == null && searchFailure == null
+    // A search is in flight while a submitted query has not yet delivered all
+    // of its source outcomes. Deriving it avoids a second state that a
+    // cancelled request could leave stuck in the wrong position.
+    val searching = activeQuery.isNotBlank() &&
+        searchFailure == null &&
+        (results == null || results.size < expected)
     val answered = results.orEmpty().filter { it.answered }
     val hits = results.orEmpty().filter { it.mangas.isNotEmpty() }
     val failures = results.orEmpty().filterNot { it.answered }
@@ -244,39 +269,21 @@ fun GlobalSearchScreen(
         }
 
         when {
-            searching -> item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = YSpace.gutter, vertical = YSpace.xl),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(YSpace.md))
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.global_search_searching,
-                            sources.size,
-                            sources.size,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
             searchFailure != null -> item {
                 YEmptyState(
                     title = stringResource(R.string.global_search_failed_title),
                     body = searchFailure.orEmpty(),
                     modifier = Modifier.padding(horizontal = YSpace.gutter),
                     actionLabel = stringResource(R.string.action_retry),
-                    onAction = { request += 1 },
+                    onAction = { retry() },
                 )
+            }
+
+            searching && total == 0 -> {
+                item { SearchingRow(count = sources.size) }
+                if (failures.isNotEmpty()) {
+                    item { FailureCard(failures = failures, onRetry = { retry() }) }
+                }
             }
 
             results == null -> item {
@@ -304,11 +311,11 @@ fun GlobalSearchScreen(
                         },
                         modifier = Modifier.padding(horizontal = YSpace.gutter),
                         actionLabel = stringResource(R.string.action_retry),
-                        onAction = { request += 1 },
+                        onAction = { retry() },
                     )
                 }
                 if (failures.isNotEmpty()) {
-                    item { FailureCard(failures = failures, onRetry = { request += 1 }) }
+                    item { FailureCard(failures = failures, onRetry = { retry() }) }
                 }
             }
 
@@ -333,11 +340,40 @@ fun GlobalSearchScreen(
                         )
                     }
                 }
+                if (searching) {
+                    item { SearchingRow(count = sources.size) }
+                }
                 if (failures.isNotEmpty()) {
-                    item { FailureCard(failures = failures, onRetry = { request += 1 }) }
+                    item { FailureCard(failures = failures, onRetry = { retry() }) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchingRow(count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = YSpace.gutter, vertical = YSpace.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.width(YSpace.md))
+        Text(
+            text = pluralStringResource(
+                R.plurals.global_search_searching,
+                count,
+                count,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -27,6 +27,10 @@ import app.yomi.extensions.ExtensionManager
 import app.yomi.extensions.MihonHost
 import app.yomi.source.local.ShelfLocation
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Manual dependency container, initialised once from [YomiApplication].
@@ -49,6 +53,15 @@ object Graph {
     private var chapterStorage: FileChapterStorage? = null
     private var downloadCoordinator: DownloadCoordinator? = null
     private var downloadManager: DownloadManager? = null
+
+    private val mutableExtensionRevision = MutableStateFlow(0)
+
+    /** Incremented on every extension load/install/toggle/remove so screens can recompose. */
+    val extensionRevision: StateFlow<Int> = mutableExtensionRevision.asStateFlow()
+
+    private fun bumpExtensionRevision() {
+        mutableExtensionRevision.update { it + 1 }
+    }
 
     val library: LibraryRepository
         get() {
@@ -76,7 +89,8 @@ object Graph {
         // Injekt bindings and the OkHttp stack must exist before a single
         // extension class is initialised.
         MihonHost.install(appContext as Application)
-        extensionManager = ExtensionManager(appContext)
+        val extensions = ExtensionManager(appContext) { bumpExtensionRevision() }
+        extensionManager = extensions
         registry = SourceRegistry {
             buildList {
                 add(local)
@@ -84,6 +98,9 @@ object Graph {
                 addAll(extensionSources())
             }
         }
+        // Dex loading starts now on IO; the UI reads only already-loaded
+        // sources and re-derives them when the revision advances.
+        extensions.start()
         // Downloads live in the app's own storage: no permission prompt, no SAF
         // grant to lose, and the files disappear with the app rather than
         // scattering into someone's pictures folder.

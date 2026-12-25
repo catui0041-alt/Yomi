@@ -100,6 +100,8 @@ fun MangaScreen(
     onBack: () -> Unit,
 ) {
     var manga by remember { mutableStateOf<MangaEntity?>(null) }
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
     val chapters by Graph.library.observeChapters(mangaId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -181,7 +183,7 @@ fun MangaScreen(
             refreshNote = null
             refreshError = null
             try {
-                val source = Graph.sources().byId(title.sourceId)
+                val source = sources.byId(title.sourceId)
                     ?: error(context.getString(R.string.reader_source_missing, title.sourceId))
                 val incoming = withContext(Dispatchers.IO) {
                     source.chapters(

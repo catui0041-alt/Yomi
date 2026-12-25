@@ -2,9 +2,11 @@ package app.yomi.source.local
 
 import android.content.ContentResolver
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.util.Log
 import app.yomi.source.SChapter
 import app.yomi.source.SManga
 import app.yomi.source.SPage
@@ -90,19 +92,41 @@ internal class SafShelf(private val context: Context) {
     }
 
     private fun extracted(tree: Uri, node: Node): List<Uri> {
-        val target = File(context.cacheDir, "saf/${node.id.hashCode()}-${node.size}")
+        // Tree, document id, display name, size and mtime together identify the
+        // archive; hashing them avoids hashCode collisions and stale reuse.
+        val key = ArchiveExtractor.cacheKey(
+            scope = "saf",
+            path = "$tree|${node.id}|${node.name}",
+            size = node.size,
+            lastModified = node.lastModified,
+        )
+        val target = File(context.cacheDir, "saf/$key")
         if (target.isDirectory) {
             val cached = ArchiveExtractor.imagesIn(target)
-            if (cached.isNotEmpty()) return cached.map(Uri::fromFile)
+            if (cached.isNotEmpty()) {
+                ArchiveExtractor.warningIn(target)?.let {
+                    Log.w(TAG, "Using truncated cached extraction for ${node.name}: $it")
+                }
+                return cached.map(Uri::fromFile)
+            }
         }
 
-        val archive = copyArchive(tree, node)
-        ArchiveExtractor.extract(archive, target)
-        return ArchiveExtractor.imagesIn(target).map(Uri::fromFile)
+        val archive = copyArchive(tree, node, key)
+        val result = ArchiveExtractor.extractDetailed(archive, target)
+        if (result.failed) {
+            Log.w(TAG, "Could not extract ${node.name}: ${result.reason}")
+        } else if (result.truncated) {
+            Log.w(
+                TAG,
+                "Extraction of ${node.name} truncated: ${result.reason}; " +
+                    "${result.images} image(s), ${result.bytesWritten} bytes",
+            )
+        }
+        return result.files.map(Uri::fromFile)
     }
 
-    private fun copyArchive(tree: Uri, node: Node): File {
-        val target = File(context.cacheDir, "saf-archive/${node.id.hashCode()}-${node.size}.zip")
+    private fun copyArchive(tree: Uri, node: Node, key: String): File {
+        val target = File(context.cacheDir, "saf-archive/$key.zip")
         if (target.isFile && node.size > 0 && target.length() == node.size) return target
 
         target.parentFile?.mkdirs()
@@ -143,6 +167,7 @@ internal class SafShelf(private val context: Context) {
                 name = cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)),
                 mime = cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)),
                 size = cursor.getLong(cursor.getColumnIndexOrThrow(Document.COLUMN_SIZE)),
+                lastModified = cursor.longOrZero(Document.COLUMN_LAST_MODIFIED),
             )
         }
         return null
@@ -162,6 +187,7 @@ internal class SafShelf(private val context: Context) {
                             name = it.getString(it.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)),
                             mime = it.getString(it.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)),
                             size = it.getLong(it.getColumnIndexOrThrow(Document.COLUMN_SIZE)),
+                            lastModified = it.longOrZero(Document.COLUMN_LAST_MODIFIED),
                         ),
                     )
                 }
@@ -172,11 +198,19 @@ internal class SafShelf(private val context: Context) {
     private fun documentUri(tree: Uri, documentId: String): Uri =
         DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
 
+    /** Providers may omit COLUMN_LAST_MODIFIED; a missing column or null reads as 0. */
+    private fun Cursor.longOrZero(column: String): Long {
+        val index = getColumnIndex(column)
+        if (index < 0 || isNull(index)) return 0L
+        return runCatching { getLong(index) }.getOrDefault(0L)
+    }
+
     private class Node(
         val id: String,
         val name: String,
         val mime: String,
         val size: Long,
+        val lastModified: Long,
     ) {
         val isDir: Boolean get() = mime == Document.MIME_TYPE_DIR
 
@@ -189,12 +223,14 @@ internal class SafShelf(private val context: Context) {
 
     private companion object {
         const val COVER_LOOKUPS = 40
+        const val TAG = "SafShelf"
 
         val PROJECTION = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
             Document.COLUMN_MIME_TYPE,
             Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED,
         )
     }
 }

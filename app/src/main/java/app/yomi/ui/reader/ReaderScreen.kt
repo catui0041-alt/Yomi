@@ -147,6 +147,8 @@ fun ReaderScreen(
     onOpenChapter: (String) -> Unit = {},
 ) {
     val settings by Graph.readerSettings.settings.collectAsState()
+    val extensionRevision by Graph.extensionRevision.collectAsState()
+    val sources = remember(extensionRevision) { Graph.sources().all() }
     val context = LocalContext.current
     val view = LocalView.current
 
@@ -229,7 +231,7 @@ fun ReaderScreen(
             return@LaunchedEffect
         }
 
-        val source = Graph.sources().byId(title.sourceId)
+        val source = sources.byId(title.sourceId)
         if (source == null) {
             error = context.getString(R.string.reader_source_missing, title.sourceId)
             return@LaunchedEffect
