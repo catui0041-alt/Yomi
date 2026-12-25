@@ -435,7 +435,7 @@ class DownloadManagerTest {
                 delay(10)
                 callback = recorder.progress
             }
-            callback!!
+            callback
         }
 
         file.writeText("sentinel")
