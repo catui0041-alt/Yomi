@@ -52,17 +52,18 @@
 | `51683791265` Build | `0ac7ded` | **فشل** |
 | `51683791300` Mihon compatibility | `0ac7ded` | **فشل** (المهمتان) |
 | `51684723193` Build | `ce9a1a3` | **فشل** |
+| `51692349170` Build | `64eb00a` | **فشل** (الاختبارات ناجحة، التوقيع مفقود) |
 
 ### Build — تفصيل النجاح والفشل
 
-**Unit tests (release) — ناجحة في التشغيلين:**
+**Unit tests (release) — ناجحة في التشغيلات الثلاثة:**
 - `163/163` اختبارًا: 125 app + 31 domain + 7 data، 0 إخفاق/خطأ/تخطٍّ، `EXIT=0`.
 - 25 ملف اختبار JVM (`20 app`، `4 domain`، `1 data`).
 - مصادر `androidTest` تُترجم (`:app:compileReleaseAndroidTestJavaWithJavac`) ولا
   تُشغَّل؛ اختبارات UI/الهجرة اليدوية ليست بوابة خضراء.
 - الآثار: `unit-test-report` و`room-schemas`؛ مخطط `4.json` أُضيف في `ce9a1a3`.
 
-**Signed release APK (R8) — فشل في التشغيلين:**
+**Signed release APK (R8) — فشل في التشغيلات الثلاثة:**
 - البناء ينجح، ثم تفشل خطوة `Verify signature` بـ
   `java.io.FileNotFoundException: app/build/outputs/apk/release/app-release.apk`.
 - السبب: الأسرار الأربعة غائبة (`YOMI_KEYSTORE_BASE64`، `YOMI_KEYSTORE_PASSWORD`،
@@ -81,6 +82,9 @@ variables ← Actions (لا ترسلها في المحادثة)، ثم أعد ت
 التحقق ولا ترفع APK غير موقّع.
 
 ### Mihon compatibility — فشل المهمتين
+
+لم يبدأ تشغيل جديد على `64eb00a` لأن مسار العمل يعمل فقط عند تغيير
+`compatibility/**` أو تشغيله يدويًا؛ آخر تشغيل هو `51683791300` على `0ac7ded`.
 
 التشغيل `51683791300` فشل في `Pinned extension inventory` و`Runtime gates
 (3 extensions, API 35)`: الروابط الثلاثة المثبتة في
