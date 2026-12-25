@@ -222,6 +222,9 @@ app/src/main/
 - [`docs/LICENSING.md`](docs/LICENSING.md) — تدقيق الرخص واستراتيجية المصدر المغلق
 - [`docs/SIGNING.md`](docs/SIGNING.md) — توقيع الإصدار وإدارة المفتاح
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — المراحل ومعايير القبول
+- [`docs/KOMIKKU_STUDY.md`](docs/KOMIKKU_STUDY.md) — دراسة مرجعية لـKomikku (Git وCI والوثائق والممارسات)
+- [`docs/YOMI_AUDIT.md`](docs/YOMI_AUDIT.md) — تدقيق شيفرة Yomi ونتائجه وأولوياته
+- [`docs/GIT_AND_CI_STUDY.md`](docs/GIT_AND_CI_STUDY.md) — قراءة سجلات Git وGitHub Actions
 - [`NOTICE.md`](NOTICE.md) — إسناد المكوّنات الخارجية
 - [`CHANGELOG.md`](CHANGELOG.md) — سجل التغييرات
 

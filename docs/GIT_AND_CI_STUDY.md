@@ -1,0 +1,188 @@
+# قراءة سجلات Git وGitHub Actions — Yomi وKomikku
+
+> **التاريخ:** 2026-12-25 · **قراءة فقط:** لم يُعدّل الكود في هذه الجلسة قبل كتابة
+> الوثائق؛ المصادر: Git المحلي، GitHub API/CLI، سجلات تشغيلات Actions، وثائق
+> المستودعين. الأرقام كما ظهرت في السجلات وقت القراءة.
+> التفاصيل الموسعة عن Komikku في [`KOMIKKU_STUDY.md`](KOMIKKU_STUDY.md)، وتدقيق
+> الشيفرة في [`YOMI_AUDIT.md`](YOMI_AUDIT.md).
+
+---
+
+# الجزء الأول — Yomi
+
+## 1. حالة Git المحلي
+
+| البند | القيمة |
+|---|---|
+| الفرع الحالي | `main`، يتتبع `cat/main` |
+| الرأس | `ce9a1a3 Add the Room v4 schema exported by CI` |
+| شجرة العمل | نظيفة (0 تغييرات)، `git fsck` سليم |
+| `origin` | `https://github.com/PanditJi-9/yomi.git` عند `3759db6` (الحساب الحالي بلا صلاحية إليه؛ لم يُحذف) |
+| `cat` | `https://github.com/catui0041-alt/Yomi.git` عند `ce9a1a3` |
+| الفرق عن `origin/main` | متقدم بـ**13** التزامًا |
+| وسوم / stash / فروع أخرى | لا يوجد |
+
+**الالتزامات الـ13 فوق `origin/main`:**
+- 10 التزامات R1–R8: `c55f7b6` (خطة)، `b2d6074`، `ee0dd93`، `d529750`، `dcb3641`،
+  `a694153`، `4961f85`، `e9b22f7`، `2fc6419`، `874f1cd`.
+- `5c5ba7a` (التزام أولي في `cat` فيه README فقط)، ثم دمج `0ac7ded`
+  (`Merge remote-tracking branch 'cat/main'`، أُبقي README المحلي).
+- `ce9a1a3` (إضافة `app/schemas/app.yomi.data.YomiDatabase/4.json` من أثر CI).
+
+المؤلف `nader295 <nadermagdy295@gmail.com>`، التواريخ 2026-12-24 إلى 2026-12-25.
+دمج `5c5ba7a` استلزم `--allow-unrelated-histories`، ولم يُعد كتابة التاريخ.
+
+## 2. المستودع البعيد `catui0041-alt/Yomi`
+
+- **عام (`private: false`)**، أُنشئ 2026-10-24، الفرع الافتراضي `main`.
+- **تعارض مع القاعدة:** `AGENTS.md` و`README.md` يقولان إن مستودع Yomi البعيد
+  **خاص**، بينما هو عام. و`LICENSE` يقول «Proprietary — All rights reserved»،
+  فالمصدر ظاهر بلا رخصة مفتوحة. يلزم قرار المالك: إعادته خاصًا (متوافق مع
+  `AGENTS.md`) أو تحديث الوثائق وقرار الترخيص.
+- **الأسرار:** `gh secret list` فارغ. لا توجد حماية لفرع `main`، ولا Releases ولا
+  وسوم.
+- **حسابات `gh`:** النشط `catui0041-alt` صالح؛ `naderma676-ops` صالح لكنه ليس نشطًا؛
+  ستة حسابات قديمة توكناتها غير صالحة. يُستحسن تنظيفها. التوكنات التي أُرسلت في
+  المحادثة سابقًا يجب إبطالها/تدويرها وعدم طباعتها في السجلات.
+
+## 3. تشغيلات GitHub Actions
+
+| التشغيل | الالتزام | النتيجة |
+|---|---|---|
+| `51683791265` Build | `0ac7ded` | **فشل** |
+| `51683791300` Mihon compatibility | `0ac7ded` | **فشل** (المهمتان) |
+| `51684723193` Build | `ce9a1a3` | **فشل** |
+
+### Build — تفصيل النجاح والفشل
+
+**Unit tests (release) — ناجحة في التشغيلين:**
+- `163/163` اختبارًا: 125 app + 31 domain + 7 data، 0 إخفاق/خطأ/تخطٍّ، `EXIT=0`.
+- 25 ملف اختبار JVM (`20 app`، `4 domain`، `1 data`).
+- مصادر `androidTest` تُترجم (`:app:compileReleaseAndroidTestJavaWithJavac`) ولا
+  تُشغَّل؛ اختبارات UI/الهجرة اليدوية ليست بوابة خضراء.
+- الآثار: `unit-test-report` و`room-schemas`؛ مخطط `4.json` أُضيف في `ce9a1a3`.
+
+**Signed release APK (R8) — فشل في التشغيلين:**
+- البناء ينجح، ثم تفشل خطوة `Verify signature` بـ
+  `java.io.FileNotFoundException: app/build/outputs/apk/release/app-release.apk`.
+- السبب: الأسرار الأربعة غائبة (`YOMI_KEYSTORE_BASE64`، `YOMI_KEYSTORE_PASSWORD`،
+  `YOMI_KEY_ALIAS`، `YOMI_KEY_PASSWORD`). في `build.yml:97-106` يُفكّ keystore فارغ
+  ويُصدَّر `YOMI_KEYSTORE_PATH`؛ لكن `app/build.gradle.kts:40-63` لا ينشئ
+  `signingConfig` إلا إذا كانت المتغيرات الأربعة غير فارغة. لذلك ينتج Gradle
+  `app-release-unsigned.apk`، وتفشل خطوة `apksigner` على اسم الملف الموقّع.
+- الآثار المفقودة بسبب الفشل: `yomi-release-apk` و`release-r8-mapping`.
+- شهادة التوقيع العامة في `docs/yomi-release-cert.pem` (SHA-256
+  `4B:E8:D1:47:37:11:01:BE:AE:7C:25:02:B1:D5:1A:46:30:CC:83:53:39:F5:30:F6:F6:AB:43:23:24:FA:B3:09`)
+  يجب أن تطابق الأسرار المضافة.
+
+**الإصلاح:** أضف الأسرار الأربعة في `catui0041-alt/Yomi` ← Settings ← Secrets and
+variables ← Actions (لا ترسلها في المحادثة)، ثم أعد تشغيل Build وتأكد من: `EXIT=0`،
+نجاح `apksigner`، وظهور `yomi-release-apk` و`release-r8-mapping`. لا تُعطِّل خطوة
+التحقق ولا ترفع APK غير موقّع.
+
+### Mihon compatibility — فشل المهمتين
+
+التشغيل `51683791300` فشل في `Pinned extension inventory` و`Runtime gates
+(3 extensions, API 35)`: الروابط الثلاثة المثبتة في
+`compatibility/fixtures.json` تعيد **HTTP 404**:
+- `comicfury`: `keiyoushi/extensions` وسم `24bc6c2`، الملف
+  `tachiyomi-all.comicfury-v1.6.0.apk`.
+- `peppercarrot`: وسم `bdcf84f`، `tachiyomi-all.peppercarrot-v1.6.0.apk`.
+- `webtoons`: وسم `4c8cda7`، `tachiyomi-all.webtoons-v1.6.2.apk`.
+
+وسوم الإصدارات القديمة/media أُزيلت أو تغيّرت في Keiyoushi؛ أحدث وسم ظهر وقت
+القراءة `6f3cd49`. سير العمل يعمل على تغييرات `compatibility/**` فقط أو يدويًا.
+
+**الإصلاح:** حدّث الإصدارات الثلاثة في `fixtures.json` إلى أصول موجودة فعلًا مع
+`url` و`size` و`sha256` و`certificateSha256` و`versionName/versionCode` و`sourceId`
+الصحيحة، ثم شغّل `workflow_dispatch` وتأكد من نجاح المهمتين. لا تُطفئ البوابة.
+
+## 4. تعارض الوثائق مع الواقع
+
+- `README.md:6` يقول «المستودع الخاص: PanditJi-9/yomi»؛ الفعلي
+  `catui0041-alt/Yomi` عام. كثير من روابط «التحقق» في README تشير إلى تشغيلات قديمة
+  على `PanditJi-9/yomi`.
+- `README.md` أعلى الصفحة يقول «لم يُتحقق من R1–R8 على CI»؛ الواقع: الاختبارات
+  163/163 ناجحة على `cat`، والمتوقف هو التوقيع فقط.
+- `docs/CI.md` و`docs/SIGNING.md` يذكران أن CI يشغّل `:app:testReleaseUnitTest` فقط،
+  بينما `build.yml:46` يشغّل أيضًا `:core:domain:test` و`:core:data:testReleaseUnitTest`.
+- `docs/REBUILD_PLAN.md` §7 يقول «لا سجل CI، الخطوة التالية دفع الالتزامات»؛ الدفع
+  حدث والاختبارات ناجحة (يبقى بند التوقيع).
+- `docs/KNOWN_ISSUES.md` ما زال بعنوان 0.7.0 وتشغيلات أكتوبر.
+- `compatibility/COMPATIBILITY.md` يحتاج تحديثًا بعد إصلاح العينات.
+
+**الإجراء المقترح (التزام مستقل لاحقًا):** تحديث هذه الوثائق بروابط `cat` وأرقام
+التشغيلات الحقيقية بعد نجاح الإصدار الموقّع، وليس قبل ذلك.
+
+## 5. الخطوات التالية لـYomi (بالترتيب)
+
+1. إضافة أسرار التوقيع الأربعة ← تشغيل Build ← قراءة السجل (`EXIT=0`، `apksigner`،
+   الآثار). تحديث الوثائق بالنتيجة.
+2. حل تعارض الرؤية/الترخيص: خاص حسب `AGENTS.md` أم تحديث القاعدة و`LICENSE`.
+   (المستودع الحالي عام بلا رخصة مفتوحة.)
+3. إصلاح `fixtures.json` وتشغيل compatibility والتحقق من نجاح المهمتين.
+4. مزامنة الوثائق المتقادمة (README، CI، SIGNING، REBUILD_PLAN، KNOWN_ISSUES).
+5. اختياري: حماية فرع `main` بعد أخضر CI، وتنظيف حسابات `gh` القديمة، وإبطال
+   التوكنات التي ظهرت في المحادثة.
+
+---
+
+# الجزء الثاني — Komikku (ملخص سجلات Git وCI)
+
+> التفاصيل الكاملة في [`KOMIKKU_STUDY.md`](KOMIKKU_STUDY.md). هنا الجانب المتعلق
+> بالسجلات وCI.
+
+## 1. Git
+
+- المستودع `komikku-app/komikku` (Apache-2.0)، الفرع `master`، آخر التزام مقروء
+  `1cda457c9` (2026-12-20).
+- **10,860 التزامًا** منذ 2015-09-24 (تاريخ Tachiyomi الموروث)؛ التزامات 2026 حتى
+  20 ديسمبر: 456. 89 وسمًا، 53 فرعًا بعيدًا، 148 التزام دمج فقط (squash workflow).
+- **2026:** Cuong-Tran 202، AntsyLich 103، renovate 97، Weblate 41، MajorTanya 15.
+- **آخر 1,500 التزام:** `fix` 357، `chore` 102، `feat` 78، `refactor` 15 → صيانة
+  وإصلاح أكثر من ميزات.
+- **GitHub:** 5,220 نجمة، 383 fork، 504 قضايا مفتوحة.
+
+## 2. CI وسير العمل
+
+- **10 ملفات workflows:** CI على master، فحص PR، إصدار من وسم `v*`، preview،
+  benchmark، CodeQL، مزامنة Codeberg، تسمية PR، فرز PR، تحديث الموقع.
+- **تشغيل master `50590727457` (2026-12-20) ناجح:** `spotlessCheck`،
+  `assemblePreview -Pinclude-telemetry -Penable-updater`، `testDebugUnitTest`،
+  ثم `verifySqlDelightMigration` (نجح).
+- **توقيع SHA كامل** لكل Actions، صلاحيات `contents: read` افتراضيًا،
+  `concurrency` للإلغاء، وفحص PR يشمل dependency review وwrapper validation.
+- **سلبيات مسجلة:** `Dependabot Updates` فشل 2026-12-23؛ كثير من فحوص PR الأخيرة
+  (23–24 ديسمبر) `startup_failure`/`action_required`/`failure`؛ نجاح master لا
+  يعني أن PRs خضراء.
+- **الإصدارات:** v1.13.5 (2025-12-30) → v1.13.6 (2026-05-19) → v1.14.0/1
+  (يوليو 2026) → v1.14.2 (2026-12-05)؛ ملاحظات الإصدار تُولَّد آليًا من GitHub
+  Compare بين الوسمين، و`v1.14.2` فيه 5 APKs (عام 79.5MB، arm64 35.4MB...).
+- **`ISSUES.md`:** 15 مشكلة معروفة موثقة بخطوات تكرار وإصلاح وحالة upstream؛
+  تُحذف مع الإصلاح.
+- **`AGENTS.md`:** فرع لكل مهمة، منع الدفع إلى master، Spotless إلزامي، تحقق
+  الهجرات، فصل نصوص `i18n-kmk`، cherry-pick log لالتزامات Mihon/TachiyomiSY.
+- **انحراف موثّق:** `CHANGELOG.md` آخر عنوان صريح `v0.20.0` رغم إصدارات v1.x؛
+  ملاحظات الإصدار تعتمد على الالتزامات لا على العناوين.
+
+## 3. مقارنة بوابات CI
+
+| البوابة | Yomi الحالي | Komikku |
+|---|---|---|
+| اختبارات وحدة | نعم (163) على release | نعم (debug) |
+| تنسيق إلزامي | لا | `spotlessCheck` |
+| تحقق هجرات DB | لا (اختبار على androidTest فقط) | `verifySqlDelightMigration` |
+| ترجمة instrumentation | نعم | لا (تركيز على unit) |
+| توقيع + التحقق APK | فشل لغياب الأسرار | ناجح (secrets موجودة) |
+| Actions بـSHA | لا (وسوم `v4`) | نعم |
+| ملاحظات إصدار آلية | لا | نعم (compare API) |
+| تقسيم APK/ABIs | لا (APK ~4–5MB) | 5 ملفات |
+| توافق إضافات | workflow موجود لكن العينات 404 | امتدادات حية في المتجر |
+
+## 4. حدود القراءة
+
+- سجلات Yomi من GitHub API/CLI المحلي في 2026-12-25؛ لم يُشغَّل CI الآن لإثبات
+  تغييرات جديدة.
+- سجلات Komikku من استنساخ جزئي مؤقت (حُذف بعد القراءة) وGitHub API/CLI؛ لم
+  يُستنسخ المستودع كاملًا ولم يُشغَّل أي بناء.
+- لا تُطبع أي أسرار أو قيم توكنات في هذه الوثيقة.
