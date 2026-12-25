@@ -13,6 +13,8 @@
 | kotlinx.serialization JSON | Apache-2.0 | نعم (JSON للنسخ الاحتياطي فقط، بلا Compose plugin) |
 | Coil 2.7 | Apache-2.0 | نعم |
 | JUnit 4 (اختبارات فقط، لا يُوزّع) | EPL-1.0 | لا يخصّ التوزيع |
+| SQLite JDBC 3.55.0.0 `org.xerial:sqlite-jdbc` (اختبارات JVM فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق، وتشغيل SQLite في ذاكرة الاختبار |
+| SLF4J NOP 2.0.20 `org.slf4j:slf4j-nop` (اختبارات JVM فقط) | MIT | نعم؛ لا يدخل APK التطبيق، يمنع ضجيج سجل sqlite-jdbc |
 | AndroidX Test Core / Runner 1.7.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | AndroidX Test JUnit 1.3.0 (اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
 | Compose UI Test JUnit4 1.9.4 (BOM 2025.10.01، اختبارات فقط) | Apache-2.0 | نعم؛ لا يدخل APK التطبيق |
@@ -59,6 +61,14 @@
 كل ما سبق إما في `:compatibility:host` (حزمة عيّنة للاختبار لا تُوزَّع)، أو منذ
 0.7.0 في `:extensions` داخل Yomi نفسه. رخصة كل منها تسمح بالتوزيع داخل تطبيق
 مغلق المصدر مع الإشعارات، ولا تتغير رخصة التطبيق نفسه.
+
+رخصة اعتماديتي اختبار Room migrations (أُضيفتا 2026-12-25) مؤكدتان من POM الرسمي:
+[`sqlite-jdbc 3.55.0.0`](https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.pom)
+→ Apache-2.0 (The Apache Software License, Version 2.0)، و
+[`slf4j-nop 2.0.20`](https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/2.0.20/slf4j-nop-2.0.20.pom)
+التابع لـ`slf4j-parent` → MIT وفق LICENSE في مستودع SLF4J عند الوسم `v_2.0.20`.
+كلتاهما `testImplementation` في `app` فقط ولا تدخل APK التطبيق؛ غرضهما تشغيل
+جمل الترحيل على مخططات Room المصدَّرة داخل SQLite في الذاكرة على JVM.
 
 رخصة Error Prone annotations 2.36.0 مؤكدة من
 [POM الرسمي](https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.36.0/error_prone_annotations-2.36.0.pom)

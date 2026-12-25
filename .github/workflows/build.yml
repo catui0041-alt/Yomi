@@ -37,9 +37,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: ./.github/actions/android-env
+
+      - name: Verify Room migrations
+        run: |
+          sh gradlew :app:testReleaseUnitTest --tests app.yomi.data.MigrationSchemaTest --console=plain
+          python3 tools/ci_test_report.py --summary "Room migrations" app/build/test-results/testReleaseUnitTest
+          echo "EXIT=0"
 
       - name: Unit tests
         run: |
@@ -66,7 +72,7 @@ jobs:
 
       - name: Upload test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unit-test-report
           path: app/build/reports/tests/testReleaseUnitTest
@@ -78,7 +84,7 @@ jobs:
       # them for review and commit.
       - name: Upload Room schemas
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: room-schemas
           path: app/schemas
@@ -90,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: ./.github/actions/android-env
 
@@ -122,14 +128,15 @@ jobs:
           echo "EXIT=0"
 
       - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: yomi-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 7
 
       - name: Upload R8 mapping
-        uses: actions/upload-artifact@v4
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-r8-mapping
           path: app/build/outputs/mapping/release/mapping.txt

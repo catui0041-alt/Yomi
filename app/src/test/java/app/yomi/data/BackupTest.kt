@@ -260,6 +260,67 @@ class BackupTest {
         assertTrue(dao.categoryRows.values.first { it.name == "Reading" }.hidden)
     }
 
+    @Test
+    fun `restoring over a local library never lowers progress and keeps hidden flags`() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        val id = mangaId("local", "Alpha")
+        repo.restore(
+            BackupSnapshot(
+                createdAt = 1,
+                categories = listOf(BackupCategory("Reading")),
+                titles = listOf(
+                    BackupTitle(
+                        manga = MangaEntity(
+                            id = id, sourceId = "local", url = "Alpha", title = "Alpha",
+                            coverUrl = null, author = null, description = null, inLibrary = true,
+                            lastReadAt = 200, addedAt = 50, favorite = true,
+                        ),
+                        chapters = listOf(
+                            chapter(id, "Alpha/1", page = 20, read = false)
+                                .copy(totalPages = 40, lastReadAt = 210),
+                        ),
+                        categories = listOf("Reading"),
+                    ),
+                ),
+            ),
+        )
+
+        val report = repo.restore(
+            BackupSnapshot(
+                createdAt = 2,
+                categories = listOf(BackupCategory("Reading", hidden = true)),
+                titles = listOf(
+                    BackupTitle(
+                        manga = MangaEntity(
+                            id = id, sourceId = "local", url = "Alpha", title = "Alpha",
+                            coverUrl = null, author = null, description = null, inLibrary = true,
+                            lastReadAt = 100, addedAt = 80, favorite = false,
+                        ),
+                        chapters = listOf(chapter(id, "Alpha/1", page = 5, read = true)),
+                        categories = listOf("Reading"),
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(1, report.restored)
+        assertEquals(1, report.updated)
+        assertEquals(0, report.added)
+        val manga = dao.mangaRows.values.single()
+        assertEquals(200L, manga.lastReadAt)
+        assertEquals(50L, manga.addedAt)
+        assertTrue(manga.favorite)
+        val stored = dao.chapterRows.values.single()
+        assertEquals(20, stored.lastPageRead)
+        assertTrue(stored.read)
+        assertEquals(40, stored.totalPages)
+        assertEquals(210L, stored.lastReadAt)
+        val category = dao.categoryRows.values.single()
+        assertTrue(category.hidden)
+        assertEquals(1, dao.assignmentRows.count { it.mangaId == manga.id && it.categoryId == category.id })
+    }
+
     private fun titleOf(title: String, category: String): BackupTitle {
         val id = mangaId("local", title)
         return BackupTitle(

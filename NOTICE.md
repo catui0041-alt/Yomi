@@ -41,6 +41,8 @@ inside a closed-source application.
 | Component | License |
 |---|---|
 | JUnit 4 | Eclipse Public License 1.0 |
+| SQLite JDBC 3.55.0.0 (`org.xerial:sqlite-jdbc`, JVM tests only; bundles native Linux x86_64 SQLite) | Apache-2.0 |
+| SLF4J NOP 2.0.20 (`org.slf4j:slf4j-nop`, JVM tests only; silences sqlite-jdbc logging) | MIT |
 | AndroidX Test Core / Runner 1.7.0 (`androidx.test:core`, `androidx.test:runner`) | Apache-2.0 |
 | AndroidX Test JUnit 1.3.0 (`androidx.test.ext:junit`) | Apache-2.0 |
 | Compose UI Test JUnit4 1.9.4 (`androidx.compose.ui:ui-test-junit4`, BOM 2025.10.01) | Apache-2.0 |

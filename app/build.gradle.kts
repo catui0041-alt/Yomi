@@ -146,6 +146,10 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    // JVM test-only: run the migration SQL against the exported schemas in an
+    // in-memory SQLite database. slf4j-nop keeps sqlite-jdbc's logger silent.
+    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.slf4j.nop)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
