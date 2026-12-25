@@ -280,6 +280,40 @@ class GlobalSearchTest {
         )
     }
 
+    @Test
+    fun `an extension throwing cancellation is isolated instead of cancelling the search`() = runBlocking {
+        val cancelling = object : Source {
+            override val id: String = "broken"
+            override val name: String = "Broken"
+            override val language: String = "en"
+
+            override suspend fun popular(page: Int): List<SManga> = emptyList()
+
+            override suspend fun search(query: String, page: Int): List<SManga> {
+                throw CancellationException("extension cancelled its own request")
+            }
+
+            override suspend fun chapters(manga: SManga): List<SChapter> = emptyList()
+
+            override suspend fun pages(chapter: SChapter): List<SPage> = emptyList()
+        }
+        val fast = FakeSource("fast")
+
+        val outcomes = withTimeout(5_000) {
+            searchAllSources(
+                listOf(cancelling, fast),
+                "x",
+                GlobalSearchLimits(maxConcurrent = 2, timeoutMs = 2_000),
+            )
+        }
+
+        assertEquals(listOf("broken", "fast"), outcomes.map { it.sourceId })
+        assertTrue(outcomes[0].failure is CancellationException)
+        assertFalse(outcomes[0].answered)
+        assertTrue(outcomes[1].answered)
+        assertEquals(listOf("https://fast/1"), outcomes[1].mangas.map { it.url })
+    }
+
     private class FakeSource(
         id: String,
         private val results: List<SManga> = listOf(SManga("https://$id/1", id)),

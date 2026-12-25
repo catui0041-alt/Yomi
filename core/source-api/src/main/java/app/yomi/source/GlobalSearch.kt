@@ -1,12 +1,14 @@
 package app.yomi.source
 
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.joinAll
@@ -81,9 +83,9 @@ class SourceSearchTimeoutException(val timeoutMs: Long) :
  * by [GlobalSearchLimits.timeoutMs]. A timed-out or throwing source becomes a
  * [SourceSearchOutcome] failure without cancelling its siblings.
  *
- * Cancellation is rethrown rather than recorded as a source failure. Treating
- * it as a failure would keep a closed screen's requests alive and report a
- * fake error; rethrowing lets the caller's coroutine stop for real.
+ * Cancellation of the caller is rethrown so a closed screen stops its work. An
+ * extension that throws [CancellationException] on its own is recorded against
+ * that source only, provided the surrounding search is still active.
  */
 suspend fun searchAllSources(
     sources: List<Source>,
@@ -179,7 +181,15 @@ private suspend fun searchOne(
             )
         }
     } catch (cancelled: CancellationException) {
-        throw cancelled
+        // Tell the two apart: the caller's cancellation must stop the whole
+        // search, while a cancellation raised inside one extension is just that
+        // extension failing. ensureActive throws in the first case.
+        coroutineContext.ensureActive()
+        SourceSearchOutcome(
+            sourceId = source.id,
+            sourceName = source.name,
+            failure = cancelled,
+        )
     } catch (error: Throwable) {
         SourceSearchOutcome(
             sourceId = source.id,
