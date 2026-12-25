@@ -16,7 +16,12 @@
 > إخفاق/خطأ/تخطٍّ و`EXIT=0`، واختبار هجرة Room **3/3**، وترجمة مصادر `androidTest`،
 > ورفع `release-r8-mapping`. أضافت K4 [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md)
 > بصيغة مشكلات مفتوحة فقط ومولّد ملاحظات الإصدار من الالتزامات
-> (`tools/release_notes.py` + `.github/workflows/release-notes.yml`). **المتبقي:**
+> (`tools/release_notes.py` + `.github/workflows/release-notes.yml`). تحقق K4 في
+> التشغيل [`51722760919`](https://github.com/catui0041-alt/Yomi/actions/runs/51722760919)
+> على `760b813` (`218/218` + `3/3` هجرة، `EXIT=0` و`release-r8-mapping` مرفوع)،
+> ونجح `release-notes` في التشغيل
+> [`51722835110`](https://github.com/catui0041-alt/Yomi/actions/runs/51722835110)
+> ورفع أثر `release-notes` (475 بايت) لالتزام `760b813`. **المتبقي:**
 > مهمة الإصدار الموقّع ومهمة المحاكي تفشلان عند `Verify signature` لأن أسرار
 > التوقيع الأربعة غير مضافة، فلا APK موقّع جديد؛ وتجربة الجهاز يدوية. التفاصيل
 > وما لم يُنجز في [`docs/REBUILD_PLAN.md`](docs/REBUILD_PLAN.md) §7–§8.
@@ -107,7 +112,9 @@
 > **0** إخفاق/خطأ/تخطٍّ، `EXIT=0`، واختبار هجرة Room **3/3** (`MigrationSchemaTest`)،
 > وترجمة مصادر `androidTest` تنجح، ورُفع أثر `release-r8-mapping`. أُضيف في K4
 > [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) بصيغة مفتوحة فقط، ومولّد ملاحظات
-> الإصدار `tools/release_notes.py` مع سير `release-notes.yml`. مهمة الإصدار
+> الإصدار `tools/release_notes.py` مع سير `release-notes.yml`؛ التشغيل
+> `51722760919` على `760b813` أعاد `218/218` و`3/3` هجرة و`EXIT=0`، والتشغيل
+> `51722835110` أنتج أثر `release-notes` (475 بايت، التزام `760b813`). مهمة الإصدار
 > الموقّع فشلت عند `Verify signature` لأن أسرار التوقيع غير مضافة، فلا APK موقّع
 > جديد ولا ادعاء بتجربة جهاز/واجهة.
 
